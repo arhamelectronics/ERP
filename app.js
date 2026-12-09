@@ -1379,6 +1379,13 @@ async function loadPayments() {
    ============================================================ */
 
 async function loadExpenses() {
+  // The Expenses page: each shop writes its own expenses (paid from cash in hand); the owner sees every shop.
+  try { state.shopExp = await call("shopexpenses", { month: state.expMonth || "" }); } catch (error) { showError(error.message || "Could not load."); return; }
+  contentElement().innerHTML = '<div class="content"><div class="toolbar"><div><h2>' + escapeHtml(t("Expenses")) + "</h2><p>" +
+    escapeHtml(t("Tea, lunch, fuel, bills... Each shop writes its own.")) + '</p></div></div><div id="shopExpBox"></div></div>';
+  state.expPage = true;
+  renderShopExp();
+  return;
 
   const data =
     await call(
@@ -1442,6 +1449,11 @@ function renderDashboard(data) {
         '<div><small>' + escapeHtml(t("Old credit received")) + '</small><b dir="ltr">' + qsMoney(today.received) + "</b></div>" +
         (sm.cashInHand != null ? '<button type="button" onclick="' + go("cash") + '"><small>' + escapeHtml(t("Cash in hand, all shops")) + '</small><b dir="ltr">' + qsMoney(sm.cashInHand) + "</b></button>" : "") +
       "</div></section>" +
+    // 1b. One button per shop: today's sale; tap for the full picture of that shop
+    (shops.length > 1 ? '<section class="db-shopbtns">' + shops.map(function (x) {
+      return '<button type="button" onclick="openShopSummary(\'' + escapeHtml(x.id) + '\')"><small>' + escapeHtml(x.name) + '</small><b dir="ltr">' + qsMoney(x.sales) + "</b><span>" +
+        formatNumber(x.bills) + " " + escapeHtml(t(x.bills === 1 ? "bill today" : "bills today")) + " ›</span></button>";
+    }).join("") + "</section>" : "") +
 
     // 2. What needs you
     '<section class="db-block"><h3>' + escapeHtml(t("Needs your attention")) + "</h3>" +
@@ -7640,7 +7652,7 @@ const PAGE_MODULES = {
   quote: ["quotes"], receive: ["receivepay"], cash: ["cash", "cashkeep", "quickpurchase"], daily: ["reports"], warranty: ["warranty"], jobs: ["jobs"],
   products: ["products"], stock: ["products"], customers: ["customers"], suppliers: ["suppliers"],
   ledger: ["customers", "suppliers", "payments"], partyledger: ["customers", "suppliers", "payments"], sales: ["sales"], purchases: ["purchases"], payments: ["payments"],
-  expenses: ["expenses"], monthexp: ["admin"], updates: ["admin"], stockin: ["stockin", "shopreturn"], incentives: ["incentives", "quicksale"], reports: ["reports"], settings: ["admin"], import: ["admin"]
+  expenses: ["expenses", "quicksale", "cash"], monthexp: ["admin"], updates: ["admin"], stockin: ["stockin", "shopreturn"], incentives: ["incentives", "quicksale"], reports: ["reports"], settings: ["admin"], import: ["admin"]
 };
 
 function getSession() {
@@ -7724,7 +7736,7 @@ function applyPermissions() {
   // A short menu: each person sees only the few things they use. Everything else is a button inside a page
   // (Receive Payment in Cash / Bills / Accounts; Daily Report, Incentive, Monthly Expenses in Reports; Updates in the bell).
   const INSIDE = ["stock", "stockin", "quickpurchase", "receive", "updates", "daily", "reports", "monthexp"];
-  const MORE = ["sales", "purchases", "payments", "expenses", "customers", "suppliers", "import"];
+  const MORE = ["sales", "purchases", "payments", "customers", "suppliers", "import"];
   let moreAny = false;
   document.querySelectorAll(".nav[data-page]").forEach(function (b) {
     const pg = b.dataset.page;
@@ -8959,7 +8971,7 @@ if ("serviceWorker" in navigator && /^https?:/.test(location.protocol)) {
    when it opens, every 10 minutes and whenever it comes back to the screen.
    When a newer version is online, an "Update" bar appears; one tap loads it.
    ============================================================ */
-const APP_VERSION = "20261209-shop2";
+const APP_VERSION = "20261209-shop3";
 
 async function checkForUpdate() {
   if (!/^https?:/.test(location.protocol) || state.updateShown) return;
@@ -13879,7 +13891,7 @@ function renderShopExp() {
   if (!box || !d) return;
   const month = d.month || todayInput().slice(0, 7);
   box.innerHTML = '<div class="panel shop-exp"><div class="panel-header"><div><h3>' + escapeHtml(d.all ? t("Shop expenses") : t("Expenses of") + " " + (d.myShopName || "")) + "</h3><p>" +
-      escapeHtml(t("Paid from your cash in hand. The owner sees them shop by shop.")) + '</p></div><input type="month" value="' + escapeHtml(month) + '" onchange="state.expMonth=this.value;loadCash()"></div>' +
+      escapeHtml(t("Paid from your cash in hand. The owner sees them shop by shop.")) + '</p></div><input type="month" value="' + escapeHtml(month) + '" onchange="state.expMonth=this.value;state.page===\'expenses\'?loadExpenses():loadCash()"></div>' +
     '<form class="se-form" onsubmit="shopExpSave(this);return false;"><select name="category">' + EXP_KINDS.map(function (k) { return "<option>" + escapeHtml(t(k)) + "</option>"; }).join("") + "</select>" +
       '<input name="amount" type="text" inputmode="decimal" placeholder="' + escapeHtml(t("Amount")) + '" required><input name="note" type="text" placeholder="' + escapeHtml(t("Note (optional)")) + '">' +
       '<input name="date" type="date" value="' + todayInput() + '" max="' + todayInput() + '"><button class="btn primary" type="submit">+ ' + escapeHtml(t("Add expense")) + "</button></form>" +
@@ -13897,12 +13909,12 @@ async function shopExpSave(f) {
   try {
     state.shopExp = await call("shopexpense", { amount: amount, category: f.category.value, note: f.note.value.trim(), date: f.date.value });
     showToast(t("Expense saved") + ": " + qsMoney(amount));
-    await loadCash();
+    if (state.page === "expenses") renderShopExp(); else await loadCash();
   } catch (error) { b.disabled = false; showError(error.message || "Could not save."); }
 }
 async function shopExpDel(id) {
   if (!confirm(t("Remove this expense?"))) return;
-  try { state.shopExp = await call("shopexpensedelete", { id: id }); await loadCash(); } catch (error) { showError(error.message || "Could not remove."); }
+  try { state.shopExp = await call("shopexpensedelete", { id: id }); if (state.page === "expenses") renderShopExp(); else await loadCash(); } catch (error) { showError(error.message || "Could not remove."); }
 }
 
 /* ---------- Close a shop (Settings > Warehouses): its goods go to another shop ---------- */
@@ -13963,4 +13975,23 @@ function incentiveShopsHtml(rows, mine) {
     '</th><th class="num">' + escapeHtml(t("Bills")) + '</th><th class="num">' + escapeHtml(t("Sales")) + '</th><th class="num">' + escapeHtml(t("Incentive")) + "</th>" + (mine ? "" : "<th>" + escapeHtml(t("Who")) + "</th>") + "</tr></thead><tbody>" +
     keys.map(function (k) { const x = shops[k]; return "<tr><td><b>" + escapeHtml(k) + '</b></td><td class="num">' + formatNumber(x.count) + '</td><td class="num">' + money(x.sales) + '</td><td class="num">' + money(x.incentive) + "</td>" +
       (mine ? "" : "<td><small>" + escapeHtml(x.people.join(" · ")) + "</small></td>") + "</tr>"; }).join("") + "</tbody></table></div></div>";
+}
+
+
+/* ---------- Home: one shop at a glance ---------- */
+async function openShopSummary(id) {
+  const wait = cardLoading();
+  let d;
+  try { d = await callNet("shopsummary", { shopId: id }); } catch (error) { wait.remove(); showError(error.message || "Could not open."); return; }
+  wait.remove();
+  const col = function (label, r) {
+    return '<div class="ss-col"><h4>' + escapeHtml(t(label)) + '</h4><div class="ss-big"><small>' + escapeHtml(t("Sales")) + '</small><b dir="ltr">' + qsMoney(r.sales) + "</b><span>" + formatNumber(r.bills) + " " + escapeHtml(t("bills")) + " · " + formatNumber(r.units) + " " + escapeHtml(t("units")) + "</span></div>" +
+      '<dl class="ss-dl">' +
+      [["Received", r.received], ["Cash", r.cash], ["Online", r.online], ["Cheque", r.cheque], ["Credit given", r.credit], ["Commission", r.commission], ["Expenses", r.expenses]]
+        .filter(function (x) { return x[0] === "Received" || x[1]; })
+        .map(function (x) { return "<dt>" + escapeHtml(t(x[0])) + '</dt><dd dir="ltr">' + qsMoney(x[1]) + "</dd>"; }).join("") + "</dl>" +
+      (r.top && r.top.length ? '<div class="ss-top"><small>' + escapeHtml(t("Sold most")) + "</small>" + r.top.slice(0, 5).map(function (x) { return '<span dir="ltr">' + formatNumber(x.qty) + " × " + escapeHtml(x.name) + "</span>"; }).join("") + "</div>" : "") + "</div>";
+  };
+  cardBox("card-wide ss-card", '<div class="pc-head"><div><h3>' + escapeHtml(d.name) + "</h3><small>" + escapeHtml(t("Cash in hand now")) + ': <b dir="ltr">' + qsMoney(d.inHand) + "</b></small></div></div>" +
+    '<div class="ss-grid">' + col("Today", d.today) + col("This month", d.month) + col("Last month", d.lastMonth) + "</div>");
 }
