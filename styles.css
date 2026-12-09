@@ -2647,3 +2647,9 @@ tr.sel-row td{background:#FFF8DD}
 .se-row small{display:block;opacity:.7}
 .se-del{border:0;background:none;font-size:18px;color:#dc2626;cursor:pointer}
 .se-total{background:var(--surface-2,#f8fafc)}
+/* All payments: one shop at a time */
+.mi-shops{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.mi-shops button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;border:1px solid var(--border,#d8dee8);background:var(--surface,#fff);border-radius:12px;padding:8px 14px;cursor:pointer;min-width:150px;color:inherit}
+.mi-shops button small{opacity:.75;font-size:11px;font-weight:600}
+.mi-shops button b{font-size:16px}
+.mi-shops button.sel{background:#0f2b5b;color:#fff;border-color:#0f2b5b}

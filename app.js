@@ -8959,7 +8959,7 @@ if ("serviceWorker" in navigator && /^https?:/.test(location.protocol)) {
    when it opens, every 10 minutes and whenever it comes back to the screen.
    When a newer version is online, an "Update" bar appears; one tap loads it.
    ============================================================ */
-const APP_VERSION = "20261209-shop1";
+const APP_VERSION = "20261209-shop2";
 
 async function checkForUpdate() {
   if (!/^https?:/.test(location.protocol) || state.updateShown) return;
@@ -11595,7 +11595,7 @@ function moneyTabsHtml(on) {
     '<button type="button" class="' + (on === "hand" ? "on" : "") + '" onclick="state.cashTab=\'hand\';loadCash()"><b>' + escapeHtml(t("Cash in hand")) + "</b><small>" + escapeHtml(t("With each person")) + "</small></button></div>";
 }
 
-const mi = { from: "", to: "", method: "", kind: "", q: "" };
+const mi = { from: "", to: "", method: "", kind: "", q: "", shop: "" };
 async function loadMoneyIn() {
   state.cashTab = "in";
   if (!mi.from) { mi.from = localDay(); mi.to = localDay(); }
@@ -11604,10 +11604,22 @@ async function loadMoneyIn() {
 }
 
 function renderMoneyIn() {
-  const d = mi.data || { rows: [], byMethod: {}, byKind: {} };
+  let d = mi.data || { rows: [], byMethod: {}, byKind: {} };
   const ur = getLang() === "ur";
   const q = mi.q.trim().toLowerCase();
-  const rows = d.rows.filter(function (r) {
+  // one shop at a time (GM, NASHCO, main shop): its own totals
+  const shops = Object.keys(d.byShop || {}).sort();
+  if (mi.shop && shops.indexOf(mi.shop) === -1) mi.shop = "";
+  const inShop = d.rows.filter(function (r) { return !mi.shop || r.shop === mi.shop; });
+  const sumOf = function (f) { return inShop.filter(f).reduce(function (a, r) { return a + (Number(r.amount) || 0); }, 0); };
+  if (mi.shop) d = Object.assign({}, d, { total: sumOf(function () { return true; }), count: inShop.length,
+    byMethod: { cash: sumOf(function (r) { return r.method === "cash"; }), online: sumOf(function (r) { return r.method === "online"; }), cheque: sumOf(function (r) { return r.method === "cheque"; }) },
+    byKind: { withBill: sumOf(function (r) { return r.kind === "Paid with the bill"; }), ledger: sumOf(function (r) { return /ledger/.test(r.kind); }), back: sumOf(function (r) { return r.kind === "Money back"; }) } });
+  const shopBar = shops.length > 1 ? '<div class="mi-shops"><button type="button" class="' + (!mi.shop ? "sel" : "") + '" onclick="miSet(\'shop\',\'\')"><small>' + escapeHtml(t("All shops")) + '</small><b dir="ltr">' +
+      qsMoney(shops.reduce(function (a, k) { return a + d.byShop[k]; }, 0)) + "</b></button>" + shops.map(function (k) {
+      return '<button type="button" class="' + (mi.shop === k ? "sel" : "") + '" data-s="' + escapeHtml(k) + '" onclick="miSet(\'shop\',this.dataset.s)"><small>' + escapeHtml(k) + '</small><b dir="ltr">' + qsMoney(d.byShop[k]) + "</b></button>";
+    }).join("") + "</div>" : "";
+  const rows = inShop.filter(function (r) {
     return (!mi.method || r.method === mi.method) && (!mi.kind || (mi.kind === "bill" ? r.kind === "Paid with the bill" : (mi.kind === "ledger" ? /ledger/.test(r.kind) : r.kind === "Money back"))) &&
       (!q || (r.customer + " " + r.bill + " " + r.by + " " + r.account + " " + r.ref).toLowerCase().indexOf(q) !== -1);
   });
@@ -11616,7 +11628,7 @@ function renderMoneyIn() {
     '<div class="toolbar"><div><h2>' + escapeHtml(t("Cash & Payments")) + "</h2><p>" + escapeHtml(t("Every payment from customers: paid with the bill, and received later on the account.")) + "</p></div>" +
     '<div class="toolbar-actions"><input type="date" class="search" value="' + escapeHtml(mi.from) + '" onchange="mi.from=this.value;if(mi.to<mi.from)mi.to=mi.from;loadMoneyIn()"><input type="date" class="search" value="' + escapeHtml(mi.to) + '" onchange="mi.to=this.value;loadMoneyIn()">' +
     (canOpen("receive") ? '<button class="btn primary" type="button" onclick="showPage(\'receive\')">+ ' + escapeHtml(t("Receive Payment")) + "</button>" : "") + "</div></div>" +
-    '<div class="cash-cards"><div class="cash-main"><small>' + escapeHtml(t("Total received")) + '</small><b dir="ltr">' + qsMoney(d.total || 0) + "</b><small>" + escapeHtml(String(d.count || 0)) + " " + escapeHtml(t("payments")) + "</small></div>" +
+    shopBar + '<div class="cash-cards"><div class="cash-main"><small>' + escapeHtml(mi.shop ? mi.shop + " · " + t("Total received") : t("Total received")) + '</small><b dir="ltr">' + qsMoney(d.total || 0) + "</b><small>" + escapeHtml(String(d.count || 0)) + " " + escapeHtml(t("payments")) + "</small></div>" +
     '<div><small>' + escapeHtml(t("Cash")) + '</small><b dir="ltr">' + qsMoney(d.byMethod.cash || 0) + "</b></div>" +
     '<div><small>' + escapeHtml(t("Online")) + '</small><b dir="ltr">' + qsMoney(d.byMethod.online || 0) + "</b></div>" +
     '<div><small>' + escapeHtml(t("Cheque")) + '</small><b dir="ltr">' + qsMoney(d.byMethod.cheque || 0) + "</b></div>" +
