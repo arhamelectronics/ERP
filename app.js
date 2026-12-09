@@ -2209,21 +2209,25 @@ function renderIncentiveReport(data) {
       <div class="panel" style="margin-bottom:16px;">
         <div class="table-wrap">
         <table class="table">
-          <thead><tr><th>Salesperson</th><th class="num">Rate</th><th class="num"># Sales</th><th class="num">Total Sales</th><th class="num">${rows.some(function (r) { return r.aboveTotal != null; }) ? "Profit" : ""}</th><th class="num">Incentive</th></tr></thead>
+          <thead><tr><th>Salesperson</th><th class="num">Rate</th><th class="num"># Sales</th><th class="num">Total Sales</th><th class="num">${rows.some(function (r) { return r.aboveTotal != null; }) ? "Profit" : ""}</th><th class="num">Incentive</th><th class="num">Paid (all)</th><th class="num">Still to pay</th>${d.mine ? "" : "<th></th>"}</tr></thead>
           <tbody>
-            ${rows.length === 0 ? '<tr><td colspan="6" class="empty">No salespersons or sales in this period.</td></tr>' : rows.map(function (r) {
+            ${rows.length === 0 ? '<tr><td colspan="9" class="empty">No salespersons or sales in this period.</td></tr>' : rows.map(function (r) {
               return '<tr><td>' + escapeHtml(r.name) + (r.active === false && r.salespersonId !== "unassigned" ? ' <span class="badge">Inactive</span>' : '') +
                 (r.shopScope ? '<br><small>Manager of ' + escapeHtml(r.shopScopeName || "") + (r.teamCount ? " (" + formatNumber(r.teamCount) + " by shop staff, " + money(r.teamSales || 0) + ")" : "") + "</small>" : "") + '</td>' +
                 '<td class="num">' + rateCell(r) + '</td>' +
                 '<td class="num">' + formatNumber(r.salesCount) + '</td>' +
                 '<td class="num">' + money(r.totalSales) + '</td>' +
                 '<td class="num">' + (r.salespersonId === "unassigned" || r.aboveTotal == null ? "" : money(r.aboveTotal || 0)) + '</td>' +
-                '<td class="num">' + (r.salespersonId === "unassigned" ? "—" : money(r.incentive)) + '</td></tr>';
+                '<td class="num">' + (r.salespersonId === "unassigned" ? "—" : money(r.incentive)) + '</td>' +
+                '<td class="num">' + (r.salespersonId === "unassigned" ? "" : money(r.paid || 0)) + '</td>' +
+                '<td class="num"><b>' + (r.salespersonId === "unassigned" ? "" : money(r.due || 0)) + '</b></td>' +
+                (d.mine || r.salespersonId === "unassigned" ? (d.mine ? "" : "<td></td>") : '<td><button class="btn secondary ledger-action-btn" type="button" onclick="incentivePayAsk(' + escapeHtml(JSON.stringify(r.salespersonId)) + "," + escapeHtml(JSON.stringify(r.name)) + "," + Number(r.due || 0) + ')">' + escapeHtml(t("Pay")) + "</button></td>") + '</tr>';
             }).join("")}
           </tbody>
         </table>
         </div>
       </div>
+      ${incentiveShopsHtml(rows, d.mine)}
       ${incentiveDetailsHtml(rows, d.mine)}
 
       ${d.mine ? "" : `<div class="panel">
@@ -4521,6 +4525,7 @@ function warehousePanelHtml() {
                 actionButton("Rename", "renameWarehousePrompt", [id]) +
                 (w.IsDefault ? "" : actionButton("Make Default", "updateWarehouseAction", [id, "default"])) +
                 actionButton(w.Active === false ? "Activate" : "Deactivate", "updateWarehouseAction", [id, w.Active === false ? "on" : "off"]) +
+                (w.IsDefault || w.Active === false ? "" : actionButton("Close shop", "closeShopAsk", [id])) +
                 "</div></td><td>" + escapeHtml(String(w.Name)) + "</td><td class=\"num\">" + formatNumber(w.Units || 0) + "</td><td class=\"num\">" +
                 formatNumber(w.Items || 0) + "</td><td>" + (w.IsDefault ? '<span class="badge success">Default</span> ' : "") +
                 (w.Active === false ? '<span class="badge">Inactive</span>' : '<span class="badge success">Active</span>') + "</td></tr>";
@@ -7480,6 +7485,10 @@ const UR = {
   "Did you mean?": "کیا یہ ہے؟", "Is it one of these?": "کیا ان میں سے کوئی ہے؟", "No, new customer": "نہیں، نیا کسٹمر", "new name to check": "نیا نام چیک کریں", "new names to check": "نئے نام چیک کریں",
   "names to check": "نام چیک کریں", "New names to check": "نئے نام چیک کریں", "Is it really:": "کیا اصل میں یہ ہے:", "Correct, keep": "درست ہے، رکھیں", "Or type the right name...": "یا درست نام لکھیں...",
   "Joined": "جوڑ دیا", "made by": "بنانے والا", "Product": "پروڈکٹ", "Customer": "کسٹمر", "Supplier": "سپلائر", "Products": "پروڈکٹس", "Customers": "کسٹمرز", "Suppliers": "سپلائرز",
+  "Amount you got": "جتنی رقم ملی", "Receive this amount": "یہ رقم وصول کریں", "All received": "سب مل گیا", "Got less? Write what you got. The rest stays with them as cash still to give.": "کم ملے؟ جتنا ملا وہ لکھیں۔ باقی ان کے پاس رہے گا۔",
+  "still with them": "ابھی ان کے پاس", "Shop expenses": "دکان کے اخراجات", "Expenses of": "اخراجات", "Add expense": "خرچہ لکھیں", "Expense saved": "خرچہ محفوظ", "No expenses this month.": "اس مہینے کوئی خرچہ نہیں۔",
+  "Paid from your cash in hand. The owner sees them shop by shop.": "آپ کے ہاتھ کے کیش سے۔ مالک ہر دکان کا الگ دیکھے گا۔", "Tea / lunch": "چائے / کھانا", "Fuel / travel": "پیٹرول / کرایہ", "Electricity / bills": "بجلی / بل", "Loading / labour": "لوڈنگ / مزدوری", "Repair": "مرمت", "Other": "دیگر",
+  "Close shop": "دکان بند کریں", "Its goods go to": "اس کا سامان کہاں جائے", "Move its users to that shop too": "اس کے یوزر بھی وہاں منتقل کریں", "Pay incentive": "انسینٹو ادا کریں", "Still to pay": "باقی ادائیگی", "Amount paid": "ادا کی گئی رقم", "Paid from my cash in hand": "میرے ہاتھ کے کیش سے", "Incentive paid": "انسینٹو ادا", "Pay": "ادا کریں", "By shop": "دکان وار", "My sales by shop": "میری سیل دکان وار",
   "Cash in hand": "ہاتھ میں کیش", "Received today": "آج وصول", "Handed over today": "آج جمع کرایا", "Hand over cash": "کیش جمع کرائیں", "Hand over": "جمع کرائیں",
   "Amount": "رقم", "Recent": "حالیہ", "No cash yet.": "ابھی کوئی کیش نہیں۔", "Handover saved.": "جمع کرانا محفوظ ہو گیا۔",
   "Cash from sales and payments received at this shop.": "اس دکان پر سیل اور وصولی کا کیش۔", "Example: given to owner": "مثلاً: مالک کو دیا",
@@ -7631,7 +7640,7 @@ const PAGE_MODULES = {
   quote: ["quotes"], receive: ["receivepay"], cash: ["cash", "cashkeep", "quickpurchase"], daily: ["reports"], warranty: ["warranty"], jobs: ["jobs"],
   products: ["products"], stock: ["products"], customers: ["customers"], suppliers: ["suppliers"],
   ledger: ["customers", "suppliers", "payments"], partyledger: ["customers", "suppliers", "payments"], sales: ["sales"], purchases: ["purchases"], payments: ["payments"],
-  expenses: ["expenses"], monthexp: ["admin"], updates: ["admin"], stockin: ["stockin", "shopreturn"], incentives: ["incentives"], reports: ["reports"], settings: ["admin"], import: ["admin"]
+  expenses: ["expenses"], monthexp: ["admin"], updates: ["admin"], stockin: ["stockin", "shopreturn"], incentives: ["incentives", "quicksale"], reports: ["reports"], settings: ["admin"], import: ["admin"]
 };
 
 function getSession() {
@@ -8950,7 +8959,7 @@ if ("serviceWorker" in navigator && /^https?:/.test(location.protocol)) {
    when it opens, every 10 minutes and whenever it comes back to the screen.
    When a newer version is online, an "Update" bar appears; one tap loads it.
    ============================================================ */
-const APP_VERSION = "20261118-names1";
+const APP_VERSION = "20261209-shop1";
 
 async function checkForUpdate() {
   if (!/^https?:/.test(location.protocol) || state.updateShown) return;
@@ -10037,8 +10046,9 @@ function rpWhatsApp() {
    ============================================================ */
 async function loadCash(userId) {
   try {
-    const both = await Promise.all([call("cashstatus", userId ? { userId: userId } : {}), isAdminUser() ? call("cashpeople", {}) : null]);
-    state.cash = both[0]; state.cashPeople = both[1];
+    const both = await Promise.all([call("cashstatus", userId ? { userId: userId } : {}), isAdminUser() ? call("cashpeople", {}) : null,
+      call("shopexpenses", { month: state.expMonth || "" }).catch(function () { return null; })]);
+    state.cash = both[0]; state.cashPeople = both[1]; state.shopExp = both[2];
   } catch (error) { showError(error.message || "Could not load cash."); return; }
   renderCash();
 }
@@ -10056,7 +10066,8 @@ function renderCash() {
         "</td><td>" + escapeHtml(x.shopName) + '</td><td class="num"><b>' + money(x.inHand) + '</b></td><td class="num">' + money(x.todayIn) + '</td><td class="num">' +
         (x.pendingIn || x.pendingOut ? money(x.pendingIn + x.pendingOut) : "") + '</td><td><button class="btn secondary ledger-action-btn" type="button" onclick="loadCash(\'' + escapeHtml(x.userId) + '\')">' + escapeHtml(t("Open")) + "</button></td></tr>";
     }).join("") + "</tbody></table></div></div>" : "";
-  const waiting = (c.pendingIn || []).map(function (e) {
+  const waiting = cashWaitGroups(c, mine, when);
+  const waitingOld = [].map(function (e) {
     return '<div class="cash-wait"><div><b dir="ltr">' + qsMoney(e.amount) + "</b> " + escapeHtml(t("from")) + " <b>" + escapeHtml(e.fromName) + "</b><small>" + when(e.date) + (e.text ? " · " + escapeHtml(e.text) : "") + "</small></div>" +
       ((mine || isAdminUser()) ? '<div class="cash-wait-btns"><button class="btn secondary" type="button" onclick="cashConfirm(\'' + escapeHtml(e.id) + '\',false)">' + escapeHtml(t("Not received")) + '</button><button class="btn primary" type="button" onclick="cashConfirm(\'' + escapeHtml(e.id) + '\',true)">' + escapeHtml(t("Received")) + "</button></div>" : "") + "</div>";
   }).join("");
@@ -10064,15 +10075,18 @@ function renderCash() {
     return '<div class="cash-wait out"><div><b dir="ltr">' + qsMoney(e.amount) + "</b> " + escapeHtml(t("to")) + " <b>" + escapeHtml(e.toName) + "</b><small>" + when(e.date) + " · " + escapeHtml(t("waiting for them to confirm")) + "</small></div></div>";
   }).join("");
   const keepers = c.keepers || [];
+  setTimeout(renderShopExp, 0);
   contentElement().innerHTML = '<div class="content cash-page"' + (ur ? ' dir="rtl"' : "") + ">" + moneyTabsHtml("hand") +
     '<div class="toolbar"><div><h2>' + escapeHtml(mine ? t("My cash") : t("Cash") + " · " + (c.name || "")) + "</h2><p>" + escapeHtml(t("Cash from sales and payments, and cash handed from one person to another.")) + "</p></div>" +
     (mine && canOpen("receive") ? '<div class="toolbar-actions"><button class="btn primary" type="button" onclick="showPage(\'receive\')">+ ' + escapeHtml(t("Receive Payment")) + "</button></div>" : "") + "</div>" +
     (waiting ? '<div class="panel cash-alert"><h3>' + escapeHtml(t("Cash handed to you. Did you get it?")) + "</h3>" + waiting + "</div>" : "") +
+
     '<div class="cash-cards"><div class="cash-main"><small>' + escapeHtml(mine ? t("Cash with me") : t("Cash with") + " " + (c.name || "")) + '</small><b dir="ltr">' + qsMoney(c.inHand) + "</b></div>" +
     '<div><small>' + escapeHtml(t("Received today")) + '</small><b dir="ltr">' + qsMoney(c.todayIn) + "</b></div>" +
     '<div><small>' + escapeHtml(t("Handed over today")) + '</small><b dir="ltr">' + qsMoney(c.todayHanded) + "</b></div></div>" +
     (sent ? '<div class="panel"><h3>' + escapeHtml(t("Handed over, not confirmed yet")) + "</h3>" + sent + "</div>" : "") +
     (keepers.length && (mine || isAdminUser()) ? cashHandHtml(c, keepers, mine) : "") +
+    (mine ? '<div id="shopExpBox"></div>' : "") +
     people +
     "<h4>" + escapeHtml(t("Recent")) + '</h4><div class="bills-list">' + ((c.moves || []).map(function (m) {
       return '<div class="bill-row"><div class="bill-main"><b>' + escapeHtml(m.text) + "</b><small>" + when(m.date) + '</small></div><div class="bill-amt"><b dir="ltr" class="' +
@@ -13798,4 +13812,143 @@ async function ncMerge(type, id, into, name, intoName) {
     showToast(t("Joined") + ": " + name + " → " + intoName);
     ncRender(r.items || []);
   } catch (error) { ncBusy(false); showError(error.message || "Could not join."); }
+}
+
+
+/* ============================================================
+   CASH HANDED TO ME: one box per shop (GM, NASHCO, main shop). Tick each line, or "Receive an amount":
+   a round amount is taken oldest first; what was not received stays with that shop as cash still to give.
+   ============================================================ */
+function cashWaitGroups(c, mine, when) {
+  const list = c.pendingIn || [];
+  if (!list.length) return "";
+  const groups = {};
+  list.forEach(function (e) { const k = e.fromShop || t("Main shop"); (groups[k] = groups[k] || []).push(e); });
+  const can = mine || isAdminUser();
+  return Object.keys(groups).sort().map(function (shop, gi) {
+    const rows = groups[shop];
+    const total = rows.reduce(function (a, e) { return a + (Number(e.amount) || 0); }, 0);
+    const ids = rows.map(function (e) { return e.id; });
+    state.cashGroups = state.cashGroups || {};
+    state.cashGroups[gi] = ids;
+    return '<div class="cw-group"><div class="cw-head"><div><b>' + escapeHtml(shop) + '</b><small>' + rows.length + " " + escapeHtml(t(rows.length === 1 ? "handover" : "handovers")) +
+        '</small></div><b class="cw-total" dir="ltr">' + qsMoney(total) + "</b></div>" +
+      (can ? '<div class="cw-part"><input id="cwAmt' + gi + '" type="text" inputmode="decimal" placeholder="' + escapeHtml(t("Amount you got")) + '">' +
+        '<button type="button" class="btn primary" onclick="cashReceivePart(' + gi + ')">' + escapeHtml(t("Receive this amount")) + "</button>" +
+        '<button type="button" class="btn secondary" onclick="cashReceiveAll(' + gi + "," + total + ')">' + escapeHtml(t("All received")) + ' <span dir="ltr">' + qsMoney(total) + "</span></button></div>" +
+        '<p class="qs-hint">' + escapeHtml(t("Got less? Write what you got. The rest stays with them as cash still to give.")) + "</p>" : "") +
+      rows.map(function (e) {
+        return '<div class="cash-wait"><div><b dir="ltr">' + qsMoney(e.amount) + "</b> " + escapeHtml(t("from")) + " <b>" + escapeHtml(e.fromName) + "</b><small>" + when(e.date) + (e.text ? " · " + escapeHtml(e.text) : "") + "</small></div>" +
+          (can ? '<div class="cash-wait-btns"><button class="btn secondary" type="button" onclick="cashConfirm(\'' + escapeHtml(e.id) + '\',false)">' + escapeHtml(t("Not received")) + '</button><button class="btn primary" type="button" onclick="cashConfirm(\'' + escapeHtml(e.id) + '\',true)">' + escapeHtml(t("Received")) + "</button></div>" : "") + "</div>";
+      }).join("") + "</div>";
+  }).join("");
+}
+async function cashReceivePart(gi, amount) {
+  const ids = (state.cashGroups || {})[gi] || [];
+  if (amount === undefined) amount = qsNum((($("cwAmt" + gi) || {}).value) || "");
+  if (!(amount > 0)) { showError(t("Write the amount you got.")); return; }
+  const total = (state.cash.pendingIn || []).filter(function (e) { return ids.indexOf(e.id) !== -1; }).reduce(function (a, e) { return a + Number(e.amount || 0); }, 0);
+  if (amount > total + 0.001) { showError(t("More than was handed over.") + " " + qsMoney(total)); return; }
+  if (amount < total - 0.001 && !confirm(t("You got") + " " + qsMoney(amount) + " " + t("of") + " " + qsMoney(total) + ".\n" + qsMoney(total - amount) + " " + t("stays with them as cash still to give."))) return;
+  document.querySelectorAll(".cw-group button").forEach(function (b) { b.disabled = true; });
+  try {
+    const r = await call("cashreceivepart", { handoverIds: ids, amount: amount });
+    showToast(t("Received") + " " + qsMoney(r.got) + (r.back ? " · " + qsMoney(r.back) + " " + t("still with them") : ""));
+    await loadCash(state.cash && state.cash.userId && state.cash.userId !== state.cash.me ? state.cash.userId : undefined);
+  } catch (error) { document.querySelectorAll(".cw-group button").forEach(function (b) { b.disabled = false; }); showError(error.message || "Could not save."); }
+}
+function cashReceiveAll(gi, total) { cashReceivePart(gi, total); }
+
+/* ---------- Shop expenses (Cash page): tea, lunch, fuel... paid from my cash ---------- */
+const EXP_KINDS = ["Tea / lunch", "Fuel / travel", "Electricity / bills", "Loading / labour", "Repair", "Other"];
+function renderShopExp() {
+  const box = $("shopExpBox");
+  const d = state.shopExp;
+  if (!box || !d) return;
+  const month = d.month || todayInput().slice(0, 7);
+  box.innerHTML = '<div class="panel shop-exp"><div class="panel-header"><div><h3>' + escapeHtml(d.all ? t("Shop expenses") : t("Expenses of") + " " + (d.myShopName || "")) + "</h3><p>" +
+      escapeHtml(t("Paid from your cash in hand. The owner sees them shop by shop.")) + '</p></div><input type="month" value="' + escapeHtml(month) + '" onchange="state.expMonth=this.value;loadCash()"></div>' +
+    '<form class="se-form" onsubmit="shopExpSave(this);return false;"><select name="category">' + EXP_KINDS.map(function (k) { return "<option>" + escapeHtml(t(k)) + "</option>"; }).join("") + "</select>" +
+      '<input name="amount" type="text" inputmode="decimal" placeholder="' + escapeHtml(t("Amount")) + '" required><input name="note" type="text" placeholder="' + escapeHtml(t("Note (optional)")) + '">' +
+      '<input name="date" type="date" value="' + todayInput() + '" max="' + todayInput() + '"><button class="btn primary" type="submit">+ ' + escapeHtml(t("Add expense")) + "</button></form>" +
+    (d.all && Object.keys(d.byShop || {}).length ? '<div class="se-shops">' + Object.keys(d.byShop).map(function (k) { return '<span><small>' + escapeHtml(k) + '</small><b dir="ltr">' + qsMoney(d.byShop[k]) + "</b></span>"; }).join("") + "</div>" : "") +
+    (d.rows.length ? '<div class="se-list">' + d.rows.map(function (r) {
+      return '<div class="se-row"><div><b>' + escapeHtml(r.category) + "</b>" + (r.note ? " · " + escapeHtml(r.note) : "") + "<small>" + escapeHtml([formatDate(r.date), d.all ? r.shopName : "", r.by].filter(Boolean).join(" · ")) +
+        '</small></div><b dir="ltr">' + qsMoney(r.amount) + "</b>" + ((r.mine && r.date === todayInput()) || isAdminUser() ? '<button type="button" class="se-del" title="' + escapeHtml(t("Remove")) + '" onclick="shopExpDel(\'' + escapeHtml(r.id) + '\')">×</button>' : "<span></span>") + "</div>";
+    }).join("") + '<div class="se-row se-total"><b>' + escapeHtml(t("Total")) + '</b><b dir="ltr">' + qsMoney(d.total) + "</b><span></span></div></div>"
+      : '<p class="qs-hint">' + escapeHtml(t("No expenses this month.")) + "</p>") + "</div>";
+}
+async function shopExpSave(f) {
+  const amount = qsNum(f.amount.value);
+  if (!(amount > 0)) { showError(t("Write the amount.")); return; }
+  const b = f.querySelector("button"); b.disabled = true;
+  try {
+    state.shopExp = await call("shopexpense", { amount: amount, category: f.category.value, note: f.note.value.trim(), date: f.date.value });
+    showToast(t("Expense saved") + ": " + qsMoney(amount));
+    await loadCash();
+  } catch (error) { b.disabled = false; showError(error.message || "Could not save."); }
+}
+async function shopExpDel(id) {
+  if (!confirm(t("Remove this expense?"))) return;
+  try { state.shopExp = await call("shopexpensedelete", { id: id }); await loadCash(); } catch (error) { showError(error.message || "Could not remove."); }
+}
+
+/* ---------- Close a shop (Settings > Warehouses): its goods go to another shop ---------- */
+function closeShopAsk(id) {
+  const others = (state.warehouses || []).filter(function (w) { return String(w.WarehouseID) !== id && w.Active !== false; });
+  const name = warehouseLabel(id);
+  const box = cardBox("lg-entry",
+    "<h3>" + escapeHtml(t("Close shop")) + ": " + escapeHtml(name) + "</h3>" +
+    '<p class="qs-hint">' + escapeHtml(t("All its stock moves to the place you choose (one challan). Its staff move there too. Old bills keep the shop name.")) + "</p>" +
+    "<label>" + escapeHtml(t("Its goods go to")) + '<select id="csTo">' + others.map(function (w) { return '<option value="' + escapeHtml(String(w.WarehouseID)) + '">' + escapeHtml(String(w.Name)) + "</option>"; }).join("") + "</select></label>" +
+    '<label class="check-line"><input type="checkbox" id="csUsers" checked> ' + escapeHtml(t("Move its users to that shop too")) + "</label>" +
+    '<div class="form-actions"><button type="button" class="btn secondary" id="csNo">' + escapeHtml(t("Cancel")) + '</button><button type="button" class="btn danger" id="csYes">' + escapeHtml(t("Close shop")) + "</button></div>");
+  box.querySelector("#csNo").onclick = function () { box.remove(); };
+  box.querySelector("#csYes").onclick = async function () {
+    const to = box.querySelector("#csTo").value;
+    if (!confirm(t("Close") + " " + name + " → " + warehouseLabel(to) + "?")) return;
+    this.disabled = true;
+    try {
+      const r = await call("closeshop", { warehouseId: id, moveTo: to, moveUsers: box.querySelector("#csUsers").checked });
+      box.remove();
+      showToast(name + " " + t("closed") + ": " + r.items + " " + t("items") + " (" + r.units + " " + t("units") + ") → " + r.to + (r.challan ? " · " + r.challan : ""));
+      await loadWarehouses(true);
+      renderSettingsPage();
+    } catch (error) { this.disabled = false; showError(error.message || "Could not close."); }
+  };
+}
+
+/* ---------- Incentive: pay a salesman (owner) ---------- */
+function incentivePayAsk(spId, name, due) {
+  const box = cardBox("lg-entry",
+    "<h3>" + escapeHtml(t("Pay incentive")) + ": " + escapeHtml(name) + "</h3>" +
+    '<p class="qs-hint">' + escapeHtml(t("Still to pay")) + ': <b dir="ltr">' + qsMoney(due || 0) + "</b></p>" +
+    "<label>" + escapeHtml(t("Amount paid")) + '<input id="ipAmt" type="text" inputmode="decimal" value="' + (due > 0 ? Math.round(due) : "") + '"></label>' +
+    "<label>" + escapeHtml(t("Date")) + '<input id="ipDate" type="date" value="' + todayInput() + '" max="' + todayInput() + '"></label>' +
+    "<label>" + escapeHtml(t("Note")) + '<input id="ipNote" type="text" placeholder="' + escapeHtml(t("e.g. November incentive")) + '"></label>' +
+    '<label class="check-line"><input type="checkbox" id="ipCash" checked> ' + escapeHtml(t("Paid from my cash in hand")) + "</label>" +
+    '<div class="form-actions"><button type="button" class="btn secondary" id="ipNo">' + escapeHtml(t("Cancel")) + '</button><button type="button" class="btn primary" id="ipYes">' + escapeHtml(t("Save")) + "</button></div>");
+  box.querySelector("#ipNo").onclick = function () { box.remove(); };
+  box.querySelector("#ipYes").onclick = async function () {
+    const amount = qsNum(box.querySelector("#ipAmt").value);
+    if (!(amount > 0)) { showError(t("Write the amount paid.")); return; }
+    this.disabled = true;
+    try {
+      await call("incentivepay", { salespersonId: spId, amount: amount, date: box.querySelector("#ipDate").value, note: box.querySelector("#ipNote").value.trim(), fromCash: box.querySelector("#ipCash").checked });
+      box.remove();
+      showToast(t("Incentive paid") + ": " + qsMoney(amount) + " → " + name);
+      await loadIncentiveReport(window._incentiveFrom, window._incentiveTo);
+    } catch (error) { this.disabled = false; showError(error.message || "Could not save."); }
+  };
+}
+function incentiveShopsHtml(rows, mine) {
+  const shops = {};
+  rows.forEach(function (r) { Object.keys(r.shops || {}).forEach(function (k) { const x = shops[k] = shops[k] || { count: 0, sales: 0, incentive: 0, people: [] }; const y = r.shops[k];
+    x.count += y.count; x.sales += y.sales; x.incentive += y.incentive; x.people.push(r.name + " " + money(y.incentive)); }); });
+  const keys = Object.keys(shops).sort();
+  if (!keys.length) return "";
+  return '<div class="panel" style="margin-bottom:16px;"><h3>' + escapeHtml(mine ? t("My sales by shop") : t("By shop")) + '</h3><div class="table-wrap"><table class="table"><thead><tr><th>' + escapeHtml(t("Shop")) +
+    '</th><th class="num">' + escapeHtml(t("Bills")) + '</th><th class="num">' + escapeHtml(t("Sales")) + '</th><th class="num">' + escapeHtml(t("Incentive")) + "</th>" + (mine ? "" : "<th>" + escapeHtml(t("Who")) + "</th>") + "</tr></thead><tbody>" +
+    keys.map(function (k) { const x = shops[k]; return "<tr><td><b>" + escapeHtml(k) + '</b></td><td class="num">' + formatNumber(x.count) + '</td><td class="num">' + money(x.sales) + '</td><td class="num">' + money(x.incentive) + "</td>" +
+      (mine ? "" : "<td><small>" + escapeHtml(x.people.join(" · ")) + "</small></td>") + "</tr>"; }).join("") + "</tbody></table></div></div>";
 }

@@ -2626,3 +2626,24 @@ tr.sel-row td{background:#FFF8DD}
 .nc-other input{width:100%;box-sizing:border-box;padding:7px 9px;border:1px dashed var(--border,#cbd5e1);border-radius:8px}
 .nc-row .att-main{flex:1;min-width:0}
 @media (max-width:640px){.name-bell .bell-lbl{display:none}}
+
+/* Cash handed to me, by shop */
+.cw-group{border:1px solid var(--border,#e2e8f0);border-radius:12px;padding:10px 12px;margin:10px 0;background:var(--surface,#fff)}
+.cw-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.cw-head small{display:block;opacity:.7}
+.cw-total{font-size:18px}
+.cw-part{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 2px}
+.cw-part input{flex:1 1 140px;min-width:0;padding:8px 10px;border:1px solid var(--border,#d8dee8);border-radius:8px}
+/* Shop expenses */
+.shop-exp .panel-header input[type=month]{padding:6px 8px;border:1px solid var(--border,#d8dee8);border-radius:8px}
+.se-form{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px}
+.se-form select,.se-form input{flex:1 1 130px;min-width:0;padding:8px 10px;border:1px solid var(--border,#d8dee8);border-radius:8px}
+.se-shops{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.se-shops span{border:1px solid var(--border,#e2e8f0);border-radius:10px;padding:6px 12px}
+.se-shops small{display:block;opacity:.7}
+.se-list{border:1px solid var(--border,#e2e8f0);border-radius:10px;overflow:hidden}
+.se-row{display:grid;grid-template-columns:1fr auto 32px;gap:10px;align-items:center;padding:8px 12px;border-top:1px solid var(--border,#eef2f7)}
+.se-row:first-child{border-top:0}
+.se-row small{display:block;opacity:.7}
+.se-del{border:0;background:none;font-size:18px;color:#dc2626;cursor:pointer}
+.se-total{background:var(--surface-2,#f8fafc)}
