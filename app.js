@@ -375,6 +375,12 @@ function updatePageTitle(
     shopbook:
       "Shop book",
 
+    profitshare:
+      "Profit share",
+
+    monthreport:
+      "Monthly report",
+
     daily:
       "Daily Report",
     warranty:
@@ -617,6 +623,12 @@ async function loadPage(
 
         break;
 
+      case "monthreport":
+        await loadMonthReport();
+        break;
+      case "profitshare":
+        await loadProfitShare();
+        break;
       case "shopbook":
         await loadShopBook();
         break;
@@ -7542,6 +7554,19 @@ const UR = {
   "Balance": "بیلنس",
   "Date": "تاریخ",
   "Total balance": "کل بقایا", "Balance today": "آج کا بقایا",
+  "Profit share": "منافع میں حصہ", "Manager's share of the net profit, and the owner's": "مینیجر اور مالک کا خالص منافع میں حصہ", "Set the profit share": "منافع کا حصہ مقرر کریں", "Change the profit share": "منافع کا حصہ بدلیں",
+  "Manager": "مینیجر", "His share %": "اس کا حصہ %", "Counting from month": "کس مہینے سے", "Choose the manager.": "مینیجر چنیں۔", "Owner": "مالک", "Change": "بدلیں", "so far": "اب تک",
+  "Every month, all shops together: profit on sales − expenses − salaries and monthly costs − salesmen's incentive = net profit. A loss is taken from the next month first.": "ہر مہینے، سب دکانیں ملا کر: سیل کا منافع − خرچے − تنخواہیں اور ماہانہ خرچے − سیلز مین انسینٹو = خالص منافع۔ نقصان پہلے اگلے مہینے سے پورا ہوتا ہے۔",
+  "Net profit": "خالص منافع", "earned (all months)": "کمایا (سب مہینے)", "Paid to him": "اسے ادا کیا", "closed months": "پورے ہوئے مہینے", "Loss to cover first": "پہلے پورا ہونے والا نقصان",
+  "Profit on sales": "سیل کا منافع", "Salaries": "تنخواہیں", "Other monthly costs": "دیگر ماہانہ خرچے", "Salesmen incentive": "سیلز مین انسینٹو", "Loss from before": "پچھلا نقصان", "Paid to": "ادا کیا",
+  "items sold have no cost yet. Put their cost on the bill, or the profit shows too high.": "بکی ہوئی چیزوں کی لاگت ابھی نہیں ڈالی گئی۔ بل پر لاگت ڈالیں، ورنہ منافع زیادہ دکھے گا۔",
+  "Salaries and monthly costs come from Monthly Expenses (Reports). Expenses are the day-to-day expenses of every shop. The month that is running changes until it ends.": "تنخواہیں اور ماہانہ خرچے Monthly Expenses (رپورٹس) سے آتے ہیں۔ خرچے ہر دکان کے روزانہ خرچے ہیں۔ چلتا مہینہ ختم ہونے تک بدلتا رہے گا۔",
+  "from cash in hand": "ہاتھ کے کیش سے", "e.g. November share": "مثلاً نومبر کا حصہ", "from": "سے",
+  "Profit on goods": "مال کا منافع", "Net profit, all shops": "خالص منافع، سب دکانیں", "Shop": "دکان",
+  "Monthly report": "ماہانہ رپورٹ", "Each shop apart: what sold, expenses, salaries, incentive, profit; then the total and my profit": "ہر دکان الگ: کیا بکا، خرچے، تنخواہیں، انسینٹو، منافع؛ پھر کل اور میرا منافع",
+  "Every shop apart, then the total and your profit.": "ہر دکان الگ، پھر کل اور آپ کا منافع۔", "Profit on goods": "مال کا منافع", "Cost of goods": "مال کی لاگت", "What was sold": "کیا بکا",
+  "Net profit, all shops": "سب دکانوں کا خالص منافع", "My profit": "میرا منافع", "no cost": "لاگت نہیں", "A closed shop's numbers are counted with the shop its goods went to.": "بند دکان کا حساب اس دکان میں گنا جاتا ہے جہاں اس کا مال گیا۔",
+  "Item": "آئٹم",
   "Shop book": "دکان کا کھاتہ", "Each shop day by day: sale, money, expenses, cash handed": "ہر دکان دن بہ دن: سیل، رقم، خرچے، جمع کرایا کیش",
   "Each shop day by day. Tap a day to see its bills, payments, expenses and handovers.": "ہر دکان دن بہ دن۔ کسی دن پر ٹیپ کریں اور اس دن کے بل، وصولیاں، خرچے اور جمع کرایا کیش دیکھیں۔",
   "Day by day": "دن بہ دن", "Daily": "روزانہ", "Monthly": "ماہانہ", "Last 7 days": "پچھلے 7 دن", "Cash kept": "باقی کیش", "Cash handed over": "جمع کرایا کیش",
@@ -7692,7 +7717,7 @@ const MODULE_LABELS = [
 
 // Which module opens each page. A page opens if the user has any of them.
 const PAGE_MODULES = {
-  accounts: ["customers", "suppliers"], help: [], reportshub: ["daily", "reports", "monthexp"], shopbook: ["admin"], mycustomers: ["customers", "payments", "quicksale", "sales", "receivepay"],
+  accounts: ["customers", "suppliers"], help: [], reportshub: ["daily", "reports", "monthexp"], shopbook: ["admin"], profitshare: ["admin"], monthreport: ["admin"], mycustomers: ["customers", "payments", "quicksale", "sales", "receivepay"],
   home: [], dashboard: ["dashboard"], quicksale: ["quicksale", "sales"], quickpurchase: ["quickpurchase", "purchases"],
   bills: ["quicksale", "quickpurchase", "inward", "shopreturn", "stockin", "mystock", "sales", "purchases", "quotes"], inward: ["inward"], mystock: ["mystock"], goodsin: ["stockin", "quickpurchase", "shopreturn"],
   quote: ["quotes"], receive: ["receivepay"], cash: ["cash", "cashkeep", "quickpurchase"], daily: ["reports"], warranty: ["warranty"], jobs: ["jobs"],
@@ -9095,7 +9120,7 @@ if ("serviceWorker" in navigator && /^https?:/.test(location.protocol)) {
    when it opens, every 10 minutes and whenever it comes back to the screen.
    When a newer version is online, an "Update" bar appears; one tap loads it.
    ============================================================ */
-const APP_VERSION = "20261218-book5";
+const APP_VERSION = "20261218-report1";
 
 async function checkForUpdate() {
   if (!/^https?:/.test(location.protocol) || state.updateShown) return;
@@ -12296,6 +12321,8 @@ async function partyCard(type, id) {
 function renderReportsHub() {
   const items = [
     ["shopbook", "▥", "Shop book", "Each shop day by day: sale, money, expenses, cash handed"],
+    ["monthreport", "▣", "Monthly report", "Each shop apart: what sold, expenses, salaries, incentive, profit; then the total and my profit"],
+    ["profitshare", "%", "Profit share", "Manager's share of the net profit, and the owner's"],
     ["daily", "◷", "Daily Report", "Today's sales, cash and credit, by shop"],
     ["reports", "▤", "Reports", "Profit and sales by item"],
     ["incentives", "★", isAdminUser() ? "Incentive Report" : "My Incentive", "Each salesman's incentive"],
@@ -14496,4 +14523,178 @@ async function custLedgerCard(id) {
     ((d.balance > 0.5 && canOpen("receive")) || (d.phone && d.balance > 0.5) ? '<div class="form-actions">' +
       (canOpen("receive") ? '<button type="button" class="btn primary" onclick="this.closest(\'.cost-modal\').remove();state.rpPickId=\'' + escapeHtml(d.id) + '\';showPage(\'receive\')">₨ ' + escapeHtml(t("Receive payment")) + "</button>" : "") : "") +
     (d.phone && d.balance > 0.5 ? '<a class="btn secondary" target="_blank" rel="noopener" href="https://wa.me/' + escapeHtml(waNumber(d.phone)) + "?text=" + encodeURIComponent(t("Dear") + " " + d.name + ", " + t("your balance with us is") + " " + qsMoney(d.balance) + ". " + t("Thank you.")) + '">WhatsApp</a>' : "") + ((d.balance > 0.5 && canOpen("receive")) || (d.phone && d.balance > 0.5) ? "</div>" : ""));
+}
+
+
+/* ============================================================
+   PROFIT SHARE: the manager's % of the month's net profit (all shops), and the owner's part.
+   ============================================================ */
+async function loadProfitShare() {
+  let d;
+  try { d = await call("profitshare", {}); } catch (error) { showError(error.message || "Could not load."); return; }
+  state.ps = d;
+  renderProfitShare();
+}
+function psMonthName(k) { return new Date(k + "-15T12:00:00").toLocaleDateString("en-GB", { month: "long", year: "numeric" }); }
+function psSetupHtml(d) {
+  const s = d.setting || {};
+  return '<div class="panel ps-setup"><h3>' + escapeHtml(t(d.setting ? "Change the profit share" : "Set the profit share")) + "</h3>" +
+    '<div class="ps-form"><label>' + escapeHtml(t("Manager")) + '<select id="psUser"><option value="">' + escapeHtml(t("Choose")) + "</option>" + (d.users || []).map(function (u) {
+      return '<option value="' + escapeHtml(u.userId) + '"' + (u.userId === s.userId ? " selected" : "") + ">" + escapeHtml(u.name) + "</option>"; }).join("") + "</select></label>" +
+    "<label>" + escapeHtml(t("His share %")) + '<input id="psPct" type="text" inputmode="decimal" value="' + escapeHtml(String(s.percent || 30)) + '"></label>' +
+    "<label>" + escapeHtml(t("Counting from month")) + '<input id="psFrom" type="month" value="' + escapeHtml(s.from || todayInput().slice(0, 7)) + '"></label>' +
+    '<button type="button" class="btn primary" onclick="psSave()">' + escapeHtml(t("Save")) + "</button>" +
+    (d.setting ? '<button type="button" class="btn secondary" onclick="state.psEdit=false;renderProfitShare()">' + escapeHtml(t("Cancel")) + "</button>" : "") + "</div></div>";
+}
+async function psSave() {
+  const userId = $("psUser").value, percent = qsNum($("psPct").value), from = $("psFrom").value;
+  if (!userId) { showError(t("Choose the manager.")); return; }
+  try { state.ps = await call("profitshareset", { userId: userId, percent: percent, from: from }); state.psEdit = false; renderProfitShare(); showToast(t("Saved")); }
+  catch (error) { showError(error.message || "Could not save."); }
+}
+function renderProfitShare() {
+  const d = state.ps || {};
+  const head = '<div class="toolbar"><div><h2>' + escapeHtml(t("Profit share")) + "</h2><p>" + escapeHtml(t("Every month, all shops together: profit on sales − expenses − salaries and monthly costs − salesmen's incentive = net profit. A loss is taken from the next month first.")) + "</p></div></div>";
+  if (!d.setting || state.psEdit) { contentElement().innerHTML = '<div class="content ps-page">' + head + (d.owner || !d.setting ? psSetupHtml(d) : "") + "</div>"; updatePageTitle("profitshare"); return; }
+  const s = d.setting, pct = s.percent, opct = Math.round((100 - pct) * 100) / 100;
+  const now = d.months[0] || {};
+  const cols = [["sales", "Sale"], ["grossProfit", "Profit on sales"], ["expenses", "Expenses"], ["salaries", "Salaries"], ["monthlyOther", "Other monthly costs"], ["incentive", "Salesmen incentive"], ["net", "Net profit"], ["lossBefore", "Loss from before"], ["share", s.name + " " + pct + "%"], ["owner", t("Owner") + " " + opct + "%"]];
+  const cell = function (r, k) {
+    const v = r[k] || 0;
+    if (!v) return '<span class="sb-zero">–</span>';
+    const neg = v < 0 || ["expenses", "salaries", "monthlyOther", "incentive"].indexOf(k) !== -1;
+    return '<span class="' + (v < 0 ? "neg" : "") + '">' + (["expenses", "salaries", "monthlyOther", "incentive"].indexOf(k) !== -1 ? "− " : "") + qsMoney(Math.abs(v) * (v < 0 && !neg ? -1 : 1)) + "</span>";
+  };
+  contentElement().innerHTML = '<div class="content ps-page">' + head +
+    '<div class="ps-who"><b>' + escapeHtml(s.name) + " " + pct + "%</b> · " + escapeHtml(t("Owner")) + " " + opct + "% · " + escapeHtml(t("from")) + " " + escapeHtml(psMonthName(s.from)) +
+      (d.owner ? ' <button type="button" class="btn secondary" onclick="state.psEdit=true;renderProfitShare()">' + escapeHtml(t("Change")) + "</button>" : "") + "</div>" +
+    '<div class="sb-cards ps-cards">' +
+      '<div class="sb-main"><small>' + escapeHtml(psMonthName(now.month || todayInput().slice(0, 7))) + " · " + escapeHtml(t("so far")) + " · " + escapeHtml(t("Net profit")) + '</small><b dir="ltr">' + qsMoney(now.net || 0) + "</b><span>" +
+        escapeHtml(s.name) + ' <b dir="ltr">' + qsMoney(now.share || 0) + "</b> · " + escapeHtml(t("Owner")) + ' <b dir="ltr">' + qsMoney(now.owner || 0) + "</b></span></div>" +
+      '<div><small>' + escapeHtml(s.name) + " · " + escapeHtml(t("earned (all months)")) + '</small><b dir="ltr">' + qsMoney(d.earned) + "</b></div>" +
+      '<div><small>' + escapeHtml(t("Paid to him")) + '</small><b dir="ltr">' + qsMoney(d.paid) + "</b></div>" +
+      '<div class="' + (d.due > 0.5 ? "mc-due" : "") + '"><small>' + escapeHtml(t("Still to pay")) + '</small><b dir="ltr">' + qsMoney(d.due) + "</b>" + (d.dueDone > 0.5 && Math.abs(d.due - d.dueDone) > 0.5 ? "<span>" + escapeHtml(t("closed months")) + " " + qsMoney(d.dueDone) + "</span>" : "") + "</div>" +
+      (d.carry < -0.5 ? '<div class="mc-due"><small>' + escapeHtml(t("Loss to cover first")) + '</small><b dir="ltr">' + qsMoney(-d.carry) + "</b></div>" : "") +
+    "</div>" +
+    '<div class="form-actions ps-acts">' + (d.owner ? '<button type="button" class="btn primary" onclick="psPayAsk()">₨ ' + escapeHtml(t("Pay")) + " " + escapeHtml(s.name) + "</button>" : "") +
+      '<button type="button" class="btn secondary" onclick="state.mrMonth=\'\';showPage(\'monthreport\')">▣ ' + escapeHtml(t("Monthly report")) + " ›</button></div>" +
+    (d.missingCost ? '<p class="ps-warn">⚠ ' + formatNumber(d.missingCost) + " " + escapeHtml(t("items sold have no cost yet. Put their cost on the bill, or the profit shows too high.")) + "</p>" : "") +
+    d.months.map(function (r, i) { return psMonthHtml(r, s, opct, i === 0); }).join("") +
+    (d.payments.length ? '<h3 class="ps-h">' + escapeHtml(t("Paid to")) + " " + escapeHtml(s.name) + '</h3><div class="sb-dl">' + d.payments.map(function (x) {
+      return '<div class="sb-li"><span>' + escapeHtml(formatDate(x.date)) + (x.note ? " · " + escapeHtml(x.note) : "") + "<small>" + escapeHtml([x.by, x.fromCash ? t("from cash in hand") : ""].filter(Boolean).join(" · ")) + '</small></span><b dir="ltr">' + qsMoney(x.amount) + "</b><em></em></div>"; }).join("") + "</div>" : "") +
+    '<p class="qs-hint">' + escapeHtml(t("Salaries and monthly costs come from Monthly Expenses (Reports). Expenses are the day-to-day expenses of every shop. The month that is running changes until it ends.")) + "</p></div>";
+  updatePageTitle("profitshare");
+}
+function psPayAsk() {
+  const d = state.ps, s = d.setting;
+  const box = cardBox("lg-entry",
+    "<h3>" + escapeHtml(t("Pay")) + " " + escapeHtml(s.name) + "</h3>" +
+    '<p class="qs-hint">' + escapeHtml(t("Still to pay")) + ': <b dir="ltr">' + qsMoney(d.due || 0) + "</b>" + (d.dueDone > 0.5 && Math.abs(d.due - d.dueDone) > 0.5 ? " · " + escapeHtml(t("closed months")) + ' <b dir="ltr">' + qsMoney(d.dueDone) + "</b>" : "") + "</p>" +
+    "<label>" + escapeHtml(t("Amount paid")) + '<input id="psAmt" type="text" inputmode="decimal" value="' + (d.dueDone > 0 ? Math.round(d.dueDone) : "") + '"></label>' +
+    "<label>" + escapeHtml(t("Date")) + '<input id="psDate" type="date" value="' + todayInput() + '" max="' + todayInput() + '"></label>' +
+    "<label>" + escapeHtml(t("Note")) + '<input id="psNote" type="text" placeholder="' + escapeHtml(t("e.g. November share")) + '"></label>' +
+    '<label class="check-line"><input type="checkbox" id="psCash" checked> ' + escapeHtml(t("Paid from my cash in hand")) + "</label>" +
+    '<div class="form-actions"><button type="button" class="btn secondary" id="psNo">' + escapeHtml(t("Cancel")) + '</button><button type="button" class="btn primary" id="psYes">' + escapeHtml(t("Save")) + "</button></div>");
+  box.querySelector("#psNo").onclick = function () { box.remove(); };
+  box.querySelector("#psYes").onclick = async function () {
+    const amount = qsNum(box.querySelector("#psAmt").value);
+    if (!(amount > 0)) { showError(t("Write the amount paid.")); return; }
+    this.disabled = true;
+    try {
+      state.ps = await call("profitsharepay", { amount: amount, date: box.querySelector("#psDate").value, note: box.querySelector("#psNote").value.trim(), fromCash: box.querySelector("#psCash").checked });
+      box.remove(); showToast(t("Saved") + ": " + qsMoney(amount) + " → " + s.name); renderProfitShare();
+    } catch (error) { this.disabled = false; showError(error.message || "Could not save."); }
+  };
+}
+
+/* One month: one line per shop, then the total, then how the total is shared. */
+function psMonthHtml(r, s, opct, open) {
+  const minus = ["commission", "expenses", "salaries", "monthlyOther", "incentive"];
+  const cols = [["sales", "Sale"], ["goodsProfit", "Profit on goods"], ["commission", "Commission"], ["expenses", "Expenses"], ["salaries", "Salaries"], ["monthlyOther", "Other monthly costs"], ["incentive", "Salesmen incentive"], ["net", "Net profit"]];
+  const cell = function (x, k) {
+    const v = x[k] || 0;
+    if (Math.abs(v) < 0.5) return '<span class="sb-zero">–</span>';
+    if (minus.indexOf(k) !== -1) return '<span class="ps-minus">− ' + qsMoney(v) + "</span>";
+    return '<span class="' + (v < 0 ? "neg" : "") + '">' + (v < 0 ? "− " + qsMoney(-v) : qsMoney(v)) + "</span>";
+  };
+  const line = function (x, cls, label) {
+    return '<tr class="' + cls + '"><td>' + label + '</td><td class="num">' + formatNumber(x.bills || 0) + "</td>" + cols.map(function (c) { return '<td class="num" dir="ltr">' + (c[0] === "net" ? "<b>" + cell(x, c[0]) + "</b>" : cell(x, c[0])) + "</td>"; }).join("") + "</tr>";
+  };
+  const shopsHtml = (r.shops || []).map(function (x) { return line(x, "", "<b>" + escapeHtml(x.name) + "</b>"); }).join("");
+  const sum = '<div class="ps-sum">' +
+    '<div><small>' + escapeHtml(t("Net profit, all shops")) + '</small><b dir="ltr" class="' + (r.net < 0 ? "neg" : "") + '">' + qsMoney(r.net) + "</b></div>" +
+    (r.lossBefore < -0.5 ? '<div><small>' + escapeHtml(t("Loss from before")) + '</small><b dir="ltr" class="neg">− ' + qsMoney(-r.lossBefore) + "</b></div>" : "") +
+    '<div class="ps-a"><small>' + escapeHtml(s.name) + " " + s.percent + '%</small><b dir="ltr">' + qsMoney(r.share) + "</b></div>" +
+    '<div class="ps-o"><small>' + escapeHtml(t("Owner")) + " " + opct + '%</small><b dir="ltr" class="' + (r.owner < 0 ? "neg" : "") + '">' + qsMoney(r.owner) + "</b></div></div>";
+  return '<details class="ps-month"' + (open ? " open" : "") + '><summary><b>' + escapeHtml(psMonthName(r.month)) + "</b>" + (r.running ? " <small>(" + escapeHtml(t("so far")) + ")</small>" : "") +
+      '<span dir="ltr">' + escapeHtml(t("Net profit")) + " " + qsMoney(r.net) + " · " + escapeHtml(s.name) + " " + qsMoney(r.share) + " · " + escapeHtml(t("Owner")) + " " + qsMoney(r.owner) + "</span></summary>" +
+    '<div class="table-wrap sb-table"><table class="table"><thead><tr><th>' + escapeHtml(t("Shop")) + '</th><th class="num">' + escapeHtml(t("Bills")) + "</th>" + cols.map(function (c) { return '<th class="num">' + escapeHtml(t(c[1])) + "</th>"; }).join("") + "</tr></thead><tbody>" +
+      shopsHtml + "</tbody><tfoot>" + line(r, "ps-total", "<b>" + escapeHtml(t("Total")) + "</b>") + "</tfoot></table></div>" + sum + "</details>";
+}
+
+
+/* ============================================================
+   MONTHLY REPORT (owner): every shop apart, then the total and the owner's profit.
+   ============================================================ */
+async function loadMonthReport() {
+  const m = state.mrMonth || todayInput().slice(0, 7);
+  let d;
+  try { d = await call("monthreport", { month: m }); } catch (error) { showError(error.message || "Could not load."); return; }
+  state.mr = d; state.mrMonth = d.month;
+  renderMonthReport();
+}
+function mrGo(step) {
+  const m = state.mrMonth || todayInput().slice(0, 7);
+  const y = Number(m.slice(0, 4)), mo = Number(m.slice(5, 7)) - 1 + step;
+  const d = new Date(y, mo, 1);
+  const k = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
+  if (k > todayInput().slice(0, 7)) return;
+  state.mrMonth = k; loadMonthReport();
+}
+function renderMonthReport() {
+  const d = state.mr, T = d.total;
+  const minus = { commission: 1, expenses: 1, salaries: 1, monthlyOther: 1, incentive: 1 };
+  const cols = [["bills", "Bills"], ["sales", "Sale"], ["goodsProfit", "Profit on goods"], ["commission", "Commission"], ["expenses", "Expenses"], ["salaries", "Salaries"], ["monthlyOther", "Other monthly costs"], ["incentive", "Salesmen incentive"], ["net", "Net profit"]];
+  const cell = function (x, k) {
+    const v = Number(x[k] || 0);
+    if (Math.abs(v) < 0.5) return '<span class="sb-zero">–</span>';
+    if (k === "bills") return formatNumber(v);
+    return '<span class="' + (v < 0 || minus[k] ? "neg" : "") + '">' + (minus[k] ? "− " : "") + qsMoney(Math.abs(v) * (v < 0 && !minus[k] ? -1 : 1)) + "</span>";
+  };
+  const sh = d.share;
+  const shopHtml = function (x) {
+    const items = x.items || [];
+    const sec = function (title, total, body) { return '<div class="mr-sec"><h4>' + escapeHtml(t(title)) + (total != null ? ' <span dir="ltr">' + qsMoney(total) + "</span>" : "") + "</h4>" + body + "</div>"; };
+    const none = '<p class="qs-hint">' + escapeHtml(t("None")) + "</p>";
+    return '<details class="mr-shop"' + (d.shops.length <= 3 ? " open" : "") + '><summary><b>' + escapeHtml(x.name) + '</b><span>' + escapeHtml(t("Sale")) + ' <b dir="ltr">' + qsMoney(x.sales) + "</b> · " + escapeHtml(t("Net profit")) + ' <b dir="ltr" class="' + (x.net < 0 ? "neg" : "pos") + '">' + qsMoney(x.net) + "</b></span></summary>" +
+      '<div class="mr-sum">' + [["Sale", x.sales], ["Cost of goods", -x.cost], ["Profit on goods", x.goodsProfit], ["Commission", -x.commission], ["Expenses", -x.expenses], ["Salaries", -x.salaries], ["Other monthly costs", -x.monthlyOther], ["Salesmen incentive", -x.incentive], ["Net profit", x.net]]
+        .map(function (r) { return '<div class="' + (r[0] === "Net profit" || r[0] === "Profit on goods" ? "mr-strong" : "") + '"><span>' + escapeHtml(t(r[0])) + '</span><b dir="ltr" class="' + (r[1] < 0 ? "neg" : "") + '">' + (r[1] < 0 ? "− " : "") + qsMoney(Math.abs(r[1])) + "</b></div>"; }).join("") + "</div>" +
+      '<div class="mr-grid">' +
+      sec("What was sold", x.sales, items.length ? '<div class="table-wrap"><table class="table mr-t"><thead><tr><th>' + escapeHtml(t("Item")) + '</th><th class="num">' + escapeHtml(t("Qty")) + '</th><th class="num">' + escapeHtml(t("Sale")) + '</th><th class="num">' + escapeHtml(t("Cost")) + '</th><th class="num">' + escapeHtml(t("Profit")) + "</th></tr></thead><tbody>" +
+        items.map(function (it) { return "<tr><td>" + cardLink("product", it.productId, it.name) + (it.noCost ? ' <small class="neg">' + escapeHtml(t("no cost")) + "</small>" : "") + '</td><td class="num">' + formatNumber(it.qty) + '</td><td class="num" dir="ltr">' + qsMoney(it.sales) + '</td><td class="num" dir="ltr">' + qsMoney(it.cost) + '</td><td class="num ' + (it.profit < 0 ? "neg" : "pos") + '" dir="ltr">' + qsMoney(it.profit) + "</td></tr>"; }).join("") +
+        "</tbody></table></div>" : none) +
+      sec("Expenses", x.expenses, (x.expByCat || []).length ? '<div class="sb-dl">' + x.expByCat.map(function (e) {
+          const lines = (x.expLines || []).filter(function (l) { return l.category === e.category; });
+          return '<div class="sb-li"><span>' + escapeHtml(e.category) + "<small>" + escapeHtml(lines.slice(0, 6).map(function (l) { return formatDate(l.date).slice(0, 6) + (l.note ? " " + l.note : "") + " " + qsMoney(l.amount); }).join(" · ") + (lines.length > 6 ? " …" : "")) + '</small></span><b dir="ltr">' + qsMoney(e.amount) + "</b><em></em></div>"; }).join("") + "</div>" : none) +
+      sec("Salaries", x.salaries, (x.salaryLines || []).length ? '<div class="sb-dl">' + x.salaryLines.map(function (l) { return '<div class="sb-li"><span>' + escapeHtml(l.name) + (l.note ? "<small>" + escapeHtml(l.note) + "</small>" : "") + '</span><b dir="ltr">' + qsMoney(l.amount) + "</b><em></em></div>"; }).join("") + "</div>" : none) +
+      ((x.otherLines || []).length ? sec("Other monthly costs", x.monthlyOther, '<div class="sb-dl">' + x.otherLines.map(function (l) { return '<div class="sb-li"><span>' + escapeHtml(l.name) + (l.note ? "<small>" + escapeHtml(l.note) + "</small>" : "") + '</span><b dir="ltr">' + qsMoney(l.amount) + "</b><em></em></div>"; }).join("") + "</div>") : "") +
+      sec("Salesmen incentive", x.incentive, (x.incentiveBy || []).length ? '<div class="sb-dl">' + x.incentiveBy.map(function (l) { return '<div class="sb-li"><span>' + escapeHtml(l.name) + "<small>" + formatNumber(l.bills) + " " + escapeHtml(t("bills")) + " · " + escapeHtml(t("Sale")) + " " + qsMoney(l.sales) + '</small></span><b dir="ltr">' + qsMoney(l.incentive) + "</b><em></em></div>"; }).join("") + "</div>" : none) +
+      "</div></details>";
+  };
+  contentElement().innerHTML = '<div class="content mr-page"><div class="toolbar"><div><h2>' + escapeHtml(t("Monthly report")) + "</h2><p>" + escapeHtml(t("Every shop apart, then the total and your profit.")) + '</p></div><button type="button" class="btn secondary" onclick="window.print()">⎙ ' + escapeHtml(t("Print")) + "</button></div>" +
+    '<div class="mr-month"><button type="button" class="btn secondary" onclick="mrGo(-1)">‹</button><b>' + escapeHtml(psMonthName(d.month)) + (d.running ? " <small>(" + escapeHtml(t("so far")) + ")</small>" : "") + '</b><button type="button" class="btn secondary" onclick="mrGo(1)"' + (d.running ? " disabled" : "") + ">›</button></div>" +
+    (d.missingCost ? '<p class="ps-warn">⚠ ' + formatNumber(d.missingCost) + " " + escapeHtml(t("items sold have no cost yet. Put their cost on the bill, or the profit shows too high.")) + "</p>" : "") +
+    '<div class="table-wrap sb-table"><table class="table"><thead><tr><th>' + escapeHtml(t("Shop")) + "</th>" + cols.map(function (c) { return '<th class="num">' + escapeHtml(t(c[1])) + "</th>"; }).join("") + "</tr></thead><tbody>" +
+      d.shops.map(function (x) { return "<tr><td><b>" + escapeHtml(x.name) + "</b></td>" + cols.map(function (c) { return '<td class="num" dir="ltr">' + (c[0] === "net" ? "<b>" + cell(x, c[0]) + "</b>" : cell(x, c[0])) + "</td>"; }).join("") + "</tr>"; }).join("") +
+      "</tbody><tfoot><tr><td><b>" + escapeHtml(t("Total")) + "</b></td>" + cols.map(function (c) { return '<td class="num" dir="ltr"><b>' + cell(T, c[0]) + "</b></td>"; }).join("") + "</tr></tfoot></table></div>" +
+    '<div class="mr-share">' +
+      '<div><small>' + escapeHtml(t("Net profit, all shops")) + '</small><b dir="ltr">' + qsMoney(T.net) + "</b></div>" +
+      (sh ? (sh.lossBefore < -0.5 ? '<div><small>' + escapeHtml(t("Loss from before")) + '</small><b dir="ltr" class="neg">− ' + qsMoney(-sh.lossBefore) + "</b></div>" : "") +
+        '<div><small>' + escapeHtml(sh.name) + " " + sh.percent + '%</small><b dir="ltr">' + qsMoney(sh.share) + "</b></div>" +
+        '<div class="mr-owner"><small>' + escapeHtml(t("My profit")) + " (" + escapeHtml(t("Owner")) + " " + Math.round((100 - sh.percent) * 100) / 100 + '%)</small><b dir="ltr" class="' + (sh.owner < 0 ? "neg" : "") + '">' + qsMoney(sh.owner) + "</b></div>"
+      : '<div class="mr-owner"><small>' + escapeHtml(t("My profit")) + '</small><b dir="ltr">' + qsMoney(T.net) + "</b></div>") +
+    "</div>" +
+    d.shops.map(shopHtml).join("") +
+    '<p class="qs-hint">' + escapeHtml(t("A closed shop's numbers are counted with the shop its goods went to.")) + " " + escapeHtml(t("Salaries and monthly costs come from Monthly Expenses (Reports). Expenses are the day-to-day expenses of every shop. The month that is running changes until it ends.")) + "</p></div>";
+  updatePageTitle("monthreport");
 }
