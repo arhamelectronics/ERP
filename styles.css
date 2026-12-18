@@ -3078,3 +3078,28 @@ body.theme-midnight a{color:#7FB4FF}
   .dbk-page{break-inside:avoid;page-break-after:always;box-shadow:none}
   body,.content{background:#fff!important}
 }
+
+/* ===== My Customers ===== */
+.mc-cards .mc-due{background:#fef2f2;border-color:#fecaca}
+.mc-cards .mc-due b{color:#b91c1c}
+.mc-cards span{font-size:12px;color:var(--c-muted,#64748b)}
+.mc-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+.mc-bar .search{flex:1 1 260px;padding:10px 12px;border:1px solid var(--c-line,#d9dee7);border-radius:10px;background:var(--c-surface,#fff);color:var(--c-text,#1f2937)}
+.mc-list{display:flex;flex-direction:column;gap:8px}
+.mc-row{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left;width:100%;background:var(--c-surface,#fff);border:1px solid var(--c-line,#e5e7eb);border-radius:12px;padding:10px 14px;cursor:pointer;color:var(--c-text,#1f2937)}
+.mc-row:hover{border-color:var(--sk-accent,#1d4ed8)}
+.mc-name{display:flex;flex-direction:column;gap:2px;min-width:0}
+.mc-name b{color:var(--c-ink,#0f172a)}
+.mc-name small{color:var(--c-muted,#64748b);font-size:12px}
+.mc-bal{display:flex;flex-direction:column;align-items:flex-end;white-space:nowrap}
+.mc-bal small{font-size:11px;color:var(--c-muted,#64748b)}
+.mc-bal b{font-size:16px;color:var(--c-ink,#0f172a)}
+.mc-bal.due b{color:#b91c1c}
+.mc-bal.adv b{color:#047857}
+.cl-bal{display:flex;flex-direction:column;align-items:flex-end}
+.cl-bal small{font-size:12px;color:var(--c-muted,#64748b)}
+.cl-bal b{font-size:20px}
+.cl-bal.due b{color:#b91c1c}
+.cl-t td.num,.cl-t th.num{text-align:right;white-space:nowrap}
+.cl-t small{display:inline}
+.bc-ledger{padding:4px 12px;font-size:13px}

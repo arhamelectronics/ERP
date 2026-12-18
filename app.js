@@ -360,6 +360,8 @@ function updatePageTitle(
       "Home",
     bills:
       isAdminUser() ? "Bills" : "My Bills",
+    mycustomers:
+      "My Customers",
     inward:
       "Send to shop",
     mystock:
@@ -564,6 +566,9 @@ async function loadPage(
 
         break;
 
+      case "mycustomers":
+        await loadMyCustomers();
+        break;
       case "bills":
 
         await loadBills();
@@ -2970,7 +2975,13 @@ function buildInvoicePdfClassic(data) {
   small("Paid", billNumber(tt.paid));
   if (tt.balance > 0.5) small("Balance on this bill", billNumber(tt.balance), RED);
   if (tt.returned) small("Returned", "- " + billNumber(tt.returned));
-  if (c.balance != null && c.name && String(c.name).toUpperCase() !== "CASH CUSTOMER") small("Total account balance", billNumber(c.balance), Number(c.balance) > 0 ? RED : BLUE);
+  if (c.balance != null && c.name && String(c.name).toUpperCase() !== "CASH CUSTOMER") {
+    if (c.prevBalance != null) {
+      const totalBal = Number(c.prevBalance) + Number(tt.balance);
+      if (Math.abs(c.prevBalance) > 0.5) { small("Previous balance", billNumber(c.prevBalance), Number(c.prevBalance) > 0 ? RED : BLUE); small("Total balance", billNumber(totalBal), totalBal > 0.5 ? RED : BLUE); }
+      if (Math.abs(Number(c.balance) - totalBal) > 0.5) small("Account balance today", billNumber(c.balance), Number(c.balance) > 0 ? RED : BLUE);
+    } else small("Total account balance", billNumber(c.balance), Number(c.balance) > 0 ? RED : BLUE);
+  }
   if (sale.Notes) pdfWrap("Note: " + sale.Notes, xRate - M - 12, false, 8).slice(0, 2).forEach(function (ln, k) { doc.text(M, totalY + 34 + k * 10, ln, { size: 8, color: MUTED }); });
   // footer: address, cell, authorised dealer, sign
   const fy = A5_H - 66;
@@ -7524,6 +7535,13 @@ const UR = {
   "One page for each day, like the paper day book.": "ہر دن کا ایک صفحہ، کاغذ والے روزنامچے کی طرح۔", "No cost on this bill": "اس بل پر لاگت نہیں", "Cash out": "کیش باہر",
   "Profit = sale − cost of the goods − commission. ? means a bill has an item with no cost yet.": "منافع = سیل − مال کی لاگت − کمیشن۔ ? کا مطلب ہے بل کی کسی چیز کی لاگت ابھی نہیں ڈالی گئی۔",
   "Profit": "منافع", "Expense": "خرچہ", "Credit": "ادھار",
+  "My Customers": "میرے گاہک", "Previous balance": "پچھلا بیلنس", "Account balance now": "اب کل بیلنس", "They owe": "ان کے ذمے", "customers": "گاہک",
+  "Search name or phone": "نام یا فون تلاش کریں", "With balance": "بیلنس والے", "Last": "آخری", "No customers yet.": "ابھی کوئی گاہک نہیں۔",
+  "Bill / Debit": "بل / نام", "Paid / Credit": "وصول / جمع", "No entries yet.": "ابھی کوئی اندراج نہیں۔", "Dear": "محترم", "your balance with us is": "آپ کا بیلنس ہے", "Thank you.": "شکریہ۔",
+  "Customers you made bills for, with their sale and balance. Tap one for the ledger.": "جن گاہکوں کے آپ نے بل بنائے، ان کی سیل اور بیلنس۔ کھاتہ دیکھنے کے لیے دبائیں۔",
+  "Balance": "بیلنس",
+  "Date": "تاریخ",
+  "Total balance": "کل بقایا", "Balance today": "آج کا بقایا",
   "Shop book": "دکان کا کھاتہ", "Each shop day by day: sale, money, expenses, cash handed": "ہر دکان دن بہ دن: سیل، رقم، خرچے، جمع کرایا کیش",
   "Each shop day by day. Tap a day to see its bills, payments, expenses and handovers.": "ہر دکان دن بہ دن۔ کسی دن پر ٹیپ کریں اور اس دن کے بل، وصولیاں، خرچے اور جمع کرایا کیش دیکھیں۔",
   "Day by day": "دن بہ دن", "Daily": "روزانہ", "Monthly": "ماہانہ", "Last 7 days": "پچھلے 7 دن", "Cash kept": "باقی کیش", "Cash handed over": "جمع کرایا کیش",
@@ -7674,7 +7692,7 @@ const MODULE_LABELS = [
 
 // Which module opens each page. A page opens if the user has any of them.
 const PAGE_MODULES = {
-  accounts: ["customers", "suppliers"], help: [], reportshub: ["daily", "reports", "monthexp"], shopbook: ["admin"],
+  accounts: ["customers", "suppliers"], help: [], reportshub: ["daily", "reports", "monthexp"], shopbook: ["admin"], mycustomers: ["customers", "payments", "quicksale", "sales", "receivepay"],
   home: [], dashboard: ["dashboard"], quicksale: ["quicksale", "sales"], quickpurchase: ["quickpurchase", "purchases"],
   bills: ["quicksale", "quickpurchase", "inward", "shopreturn", "stockin", "mystock", "sales", "purchases", "quotes"], inward: ["inward"], mystock: ["mystock"], goodsin: ["stockin", "quickpurchase", "shopreturn"],
   quote: ["quotes"], receive: ["receivepay"], cash: ["cash", "cashkeep", "quickpurchase"], daily: ["reports"], warranty: ["warranty"], jobs: ["jobs"],
@@ -9077,7 +9095,7 @@ if ("serviceWorker" in navigator && /^https?:/.test(location.protocol)) {
    when it opens, every 10 minutes and whenever it comes back to the screen.
    When a newer version is online, an "Update" bar appears; one tap loads it.
    ============================================================ */
-const APP_VERSION = "20261218-book4";
+const APP_VERSION = "20261218-book5";
 
 async function checkForUpdate() {
   if (!/^https?:/.test(location.protocol) || state.updateShown) return;
@@ -10022,6 +10040,7 @@ async function loadReceive() {
   } catch (error) {
     if (!rp.data) { contentElement().innerHTML = '<div class="content"><p class="empty">' + escapeHtml(error.message || "") + "</p></div>"; return; }
   }
+  if (state.rpPickId && state.page === "receive") { const id = state.rpPickId; state.rpPickId = ""; if (((rp.data && rp.data.customers) || []).some(function (c) { return c.id === id; })) { rpPick(id); return; } }
   if (state.page === "receive" && rp.step === 1) renderReceive();
 }
 
@@ -12324,7 +12343,7 @@ try {
    "customer:C0001" / "supplier:S0001" / "ref:INV-3" opens the card (taps on it don't also open the row under it).
    ============================================================ */
 function cardAttr(kind, id) { return id ? ' data-card="' + escapeHtml(kind + ":" + id) + '"' : ""; }
-function cardLink(kind, id, text) { return id && !((kind === "customer" || kind === "supplier") && !canOpen("accounts")) ? '<span class="card-link"' + cardAttr(kind, id) + ">" + escapeHtml(text) + "</span>" : escapeHtml(text); }
+function cardLink(kind, id, text) { return id && !((kind === "customer" && !canOpen("accounts") && !canOpen("mycustomers")) || (kind === "supplier" && !canOpen("accounts"))) ? '<span class="card-link"' + cardAttr(kind, id) + ">" + escapeHtml(text) + "</span>" : escapeHtml(text); }
 
 document.addEventListener("click", function (e) {
   const el = e.target.closest && e.target.closest("[data-card]");
@@ -12343,6 +12362,7 @@ async function openCard(kind, id) {
     if (kind === "challan") return await openChallanPdf(id);
     if (kind === "customer" || kind === "supplier") {
       if (canOpen("accounts")) return await partyCard(kind, id);
+      if (kind === "customer" && canOpen("mycustomers")) return await custLedgerCard(id);
       return;
     }
     if (kind === "ref") {
@@ -12450,7 +12470,12 @@ async function billCard(saleId) {
     '<div class="bc-tot">' + (tt.discount ? "<div><span>" + escapeHtml(t("Discount")) + '</span><b dir="ltr">-' + qsMoney(tt.discount) + "</b></div>" : "") +
       "<div><span>" + escapeHtml(t("Total")) + '</span><b dir="ltr">' + qsMoney(tt.net) + "</b></div>" +
       "<div><span>" + escapeHtml(t("Paid")) + '</span><b dir="ltr">' + qsMoney(Math.max(0, tt.net - (d.due != null ? d.due : tt.balance))) + "</b></div>" +
-      '<div class="' + ((d.due || 0) > 0.5 ? "due" : "") + '"><span>' + escapeHtml(t("Due now")) + '</span><b dir="ltr">' + qsMoney(d.due != null ? d.due : tt.balance) + "</b></div></div>" +
+      '<div class="' + ((d.due || 0) > 0.5 ? "due" : "") + '"><span>' + escapeHtml(t("Due now")) + '</span><b dir="ltr">' + qsMoney(d.due != null ? d.due : tt.balance) + "</b></div>" +
+      (ptype === "customer" && c.balance != null && !/^cash customer$/i.test(String(c.name || "").trim()) ?
+        (c.prevBalance != null && Math.abs(c.prevBalance) > 0.5 ? "<div><span>" + escapeHtml(t("Previous balance")) + '</span><b dir="ltr">' + qsMoney(c.prevBalance) + "</b></div>" : "") +
+        '<div class="' + (c.balance > 0.5 ? "due" : "") + '"><span>' + escapeHtml(t("Account balance now")) + '</span><b dir="ltr">' + qsMoney(c.balance) + "</b></div>" +
+        '<div><span></span><button type="button" class="btn secondary bc-ledger" data-card="customer:' + escapeHtml(String(c.id || sale.CustomerID || "")) + '">' + escapeHtml(t("Ledger")) + " ›</button></div>" : "") +
+      "</div>" +
     (sale.EditedAt ? '<p class="pk-last">' + escapeHtml(t("Edited")) + ": " + escapeHtml(formatDate(sale.EditedAt)) + " " + escapeHtml(String(sale.EditedAt).slice(11, 16)) + (sale.EditedBy ? " · " + escapeHtml(sale.EditedBy) : "") + "</p>" : "") +
     '<div class="form-actions"><button type="button" class="btn primary" onclick="this.closest(\'.cost-modal\').remove();openBillPdf(\'' + escapeHtml(saleId) + '\')">' + escapeHtml(t("Bill PDF")) + "</button>" +
       (d.canEdit ? '<button type="button" class="btn secondary" onclick="billEditStart(\'' + escapeHtml(saleId) + '\')">' + escapeHtml(t("Edit bill")) + "</button>" : "") +
@@ -13159,7 +13184,15 @@ function buildInvoicePdfGrid(data) {
   if (tt.returned) after.push(["Returned", "- " + billNumber(tt.returned)]);
   after.push(["Balance", billNumber(tt.balance), tt.balance > 0.5 ? RED : NAVY, true]);
   const showAcc = c.balance != null && c.name && String(c.name).toUpperCase() !== "CASH CUSTOMER";
-  if (showAcc) after.push(["Account balance", billNumber(c.balance), Number(c.balance) > 0 ? RED : NAVY]);
+  if (showAcc && c.prevBalance != null) {
+    // previous balance + this bill − paid = what the customer owes after this bill
+    const totalBal = Number(c.prevBalance) + Number(tt.balance);
+    if (Math.abs(c.prevBalance) > 0.5) {
+      after.push(["Previous balance", billNumber(c.prevBalance), Number(c.prevBalance) > 0 ? RED : NAVY]);
+      after.push(["Total balance", billNumber(totalBal), totalBal > 0.5 ? RED : NAVY, true]);
+    }
+    if (Math.abs(Number(c.balance) - totalBal) > 0.5) after.push(["Account balance today", billNumber(c.balance), Number(c.balance) > 0 ? RED : NAVY]);
+  } else if (showAcc) after.push(["Account balance", billNumber(c.balance), Number(c.balance) > 0 ? RED : NAVY]);
   const LT = 11.5;
   const rightH = 6 + totLines.length * LT + 22 + after.length * LT + 4;
   const words = "Rupees " + amountInWords(tt.net) + " Only";
@@ -14413,4 +14446,54 @@ function renderDayBookPages() {
     (d.pages.length ? '<div class="dbk-list">' + d.pages.map(pageHtml).join("") + "</div>" : '<div class="panel"><p class="empty">' + escapeHtml(t("No work in this shop in these days.")) + "</p></div>") +
     '<p class="qs-hint">' + escapeHtml(t("Profit = sale − cost of the goods − commission. ? means a bill has an item with no cost yet.")) + "</p></div>";
   updatePageTitle("shopbook");
+}
+
+
+/* ============================================================
+   MY CUSTOMERS: each user's own customers (from his bills / his shop), with sale and balance.
+   Tap one for his ledger (read only).
+   ============================================================ */
+async function loadMyCustomers() {
+  const mc = state.mc = state.mc || { q: "", only: "", shopId: "" };
+  try { mc.data = await call("mycustomers", { shopId: mc.shopId || "" }); } catch (error) { showError(error.message || "Could not load."); return; }
+  renderMyCustomers();
+}
+function mcSet(k, v) { state.mc[k] = v; if (k === "shopId") loadMyCustomers(); else renderMyCustomers(k === "q"); }
+function renderMyCustomers(keepFocus) {
+  const mc = state.mc, d = mc.data;
+  const q = String(mc.q || "").trim().toLowerCase();
+  const list = d.rows.filter(function (r) { return (!q || (r.name + " " + r.phone).toLowerCase().indexOf(q) !== -1) && (mc.only !== "due" || r.balance > 0.5); });
+  const withBal = d.rows.filter(function (r) { return r.balance > 0.5; }).length;
+  contentElement().innerHTML = '<div class="content mc-page"><div class="toolbar"><div><h2>' + escapeHtml(t("My Customers")) + (d.title ? " · " + escapeHtml(d.title) : "") + "</h2><p>" +
+      escapeHtml(t("Customers you made bills for, with their sale and balance. Tap one for the ledger.")) + "</p></div></div>" +
+    (d.shops && d.shops.length ? '<div class="sb-shops"><button type="button" class="' + (!d.shopId ? "sel" : "") + '" onclick="mcSet(\'shopId\',\'\')">' + escapeHtml(t("All shops")) + "</button>" + d.shops.map(function (x) {
+      return '<button type="button" class="' + (x.id === d.shopId ? "sel" : "") + '" onclick="mcSet(\'shopId\',\'' + escapeHtml(x.id) + '\')">' + escapeHtml(x.name) + "</button>"; }).join("") + "</div>" : "") +
+    '<div class="sb-cards mc-cards"><div><small>' + escapeHtml(t("Customers")) + "</small><b>" + formatNumber(d.total.customers) + '</b></div><div><small>' + escapeHtml(t("Total sale")) + '</small><b dir="ltr">' + qsMoney(d.total.sales) + "</b></div>" +
+      '<div class="mc-due"><small>' + escapeHtml(t("They owe")) + '</small><b dir="ltr">' + qsMoney(d.total.balance) + "</b><span>" + formatNumber(withBal) + " " + escapeHtml(t("customers")) + "</span></div></div>" +
+    '<div class="mc-bar"><input type="search" class="search" id="mcSearch" placeholder="' + escapeHtml(t("Search name or phone")) + '" value="' + escapeHtml(mc.q || "") + '" oninput="mcSet(\'q\',this.value)">' +
+      '<div class="qs-seg"><button type="button" class="' + (mc.only !== "due" ? "sel" : "") + '" onclick="mcSet(\'only\',\'\')">' + escapeHtml(t("All")) + '</button><button type="button" class="' + (mc.only === "due" ? "sel" : "") + '" onclick="mcSet(\'only\',\'due\')">' + escapeHtml(t("With balance")) + " (" + withBal + ")</button></div></div>" +
+    (list.length ? '<div class="mc-list">' + list.map(function (r) {
+      return '<button type="button" class="mc-row" data-card="customer:' + escapeHtml(r.id) + '"><span class="mc-name"><b dir="ltr">' + escapeHtml(r.name) + "</b><small dir=\"ltr\">" + escapeHtml([r.phone, formatNumber(r.bills) + " " + t(r.bills === 1 ? "bill" : "bills"), t("Sale") + " " + qsMoney(r.sales), r.last ? t("Last") + " " + formatDate(r.last) : ""].filter(Boolean).join(" · ")) + "</small></span>" +
+        '<span class="mc-bal ' + (r.balance > 0.5 ? "due" : (r.balance < -0.5 ? "adv" : "")) + '"><small>' + escapeHtml(t(r.balance < -0.5 ? "Advance" : "Balance")) + '</small><b dir="ltr">' + qsMoney(Math.abs(r.balance)) + "</b></span></button>";
+    }).join("") + "</div>" : '<div class="panel"><p class="empty">' + escapeHtml(t("No customers yet.")) + "</p></div>") + "</div>";
+  updatePageTitle("mycustomers");
+  if (keepFocus) { const el = $("mcSearch"); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }
+}
+
+/* A customer's ledger (read only) as a card: for shops and salesmen. */
+async function custLedgerCard(id) {
+  const wait = cardLoading();
+  let d;
+  try { d = await callNet("custledger", { customerId: id }); } catch (error) { wait.remove(); showError(error.message || "Could not open."); return; }
+  const rows = d.rows.slice().reverse();
+  cardBox("card-wide cl-card", '<div class="pc-head"><div><h3 dir="ltr">' + escapeHtml(d.name) + '</h3><small dir="ltr">' + escapeHtml(d.phone || "") + "</small></div>" +
+      '<div class="cl-bal ' + (d.balance > 0.5 ? "due" : "") + '"><small>' + escapeHtml(t(d.balance < -0.5 ? "Advance" : "Balance")) + '</small><b dir="ltr">' + qsMoney(Math.abs(d.balance)) + "</b></div></div>" +
+    (rows.length ? '<div class="table-wrap"><table class="table cl-t"><thead><tr><th>' + escapeHtml(t("Date")) + "</th><th>" + escapeHtml(t("Details")) + '</th><th class="num">' + escapeHtml(t("Bill / Debit")) + '</th><th class="num">' + escapeHtml(t("Paid / Credit")) + '</th><th class="num">' + escapeHtml(t("Balance")) + "</th></tr></thead><tbody>" +
+      rows.map(function (r) {
+        return "<tr><td>" + escapeHtml(formatDate(r.date)) + "</td><td>" + escapeHtml(r.particular) + (r.ref && r.saleId ? ' <small>' + cardLink("sale", r.saleId, r.ref) + "</small>" : "") + '</td><td class="num" dir="ltr">' + (r.debit ? qsMoney(r.debit) : "") +
+          '</td><td class="num" dir="ltr">' + (r.credit ? qsMoney(r.credit) : "") + '</td><td class="num" dir="ltr"><b>' + qsMoney(r.balance) + "</b></td></tr>";
+      }).join("") + "</tbody></table></div>" : '<p class="empty">' + escapeHtml(t("No entries yet.")) + "</p>") +
+    ((d.balance > 0.5 && canOpen("receive")) || (d.phone && d.balance > 0.5) ? '<div class="form-actions">' +
+      (canOpen("receive") ? '<button type="button" class="btn primary" onclick="this.closest(\'.cost-modal\').remove();state.rpPickId=\'' + escapeHtml(d.id) + '\';showPage(\'receive\')">₨ ' + escapeHtml(t("Receive payment")) + "</button>" : "") : "") +
+    (d.phone && d.balance > 0.5 ? '<a class="btn secondary" target="_blank" rel="noopener" href="https://wa.me/' + escapeHtml(waNumber(d.phone)) + "?text=" + encodeURIComponent(t("Dear") + " " + d.name + ", " + t("your balance with us is") + " " + qsMoney(d.balance) + ". " + t("Thank you.")) + '">WhatsApp</a>' : "") + ((d.balance > 0.5 && canOpen("receive")) || (d.phone && d.balance > 0.5) ? "</div>" : ""));
 }
