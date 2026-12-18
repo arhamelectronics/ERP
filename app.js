@@ -370,6 +370,9 @@ function updatePageTitle(
       "Receive Payment",
     cash:
       "Cash",
+    shopbook:
+      "Shop book",
+
     daily:
       "Daily Report",
     warranty:
@@ -609,6 +612,9 @@ async function loadPage(
 
         break;
 
+      case "shopbook":
+        await loadShopBook();
+        break;
       case "reportshub":
 
         renderReportsHub();
@@ -1439,16 +1445,19 @@ function renderDashboard(data) {
   const live = shops.filter(function (x) { return x.sales || x.bills || x.inHand || x.active !== false; });
   const shopCards = live.length ? '<section class="db-block"><h3>' + escapeHtml(t("Shops today")) + "</h3>" +
     '<div class="db-shopcards">' + live.map(function (x) {
-      return '<button type="button" onclick="openShopSummary(\'' + escapeHtml(x.id) + '\')"><span class="sc-name">' + escapeHtml(x.name) + '</span>' +
+      return '<button type="button" onclick="dbShopSet(\'' + escapeHtml(x.id) + '\')"><span class="sc-name">' + escapeHtml(x.name) + '</span>' +
         '<b dir="ltr">' + qsMoney(x.sales) + "</b>" +
         '<span class="sc-row"><span>' + formatNumber(x.bills) + " " + escapeHtml(t(x.bills === 1 ? "bill" : "bills")) + "</span>" +
         '<span>' + escapeHtml(t("Cash")) + ' <b dir="ltr">' + qsMoney(x.inHand) + "</b></span></span></button>";
     }).join("") + "</div></section>" : "";
   const recent = (sm.recent || []).slice(0, 6);
+  const tabs = dbShopTabsHtml(live);
+  if (state.dbShop && live.some(function (x) { return x.id === state.dbShop; })) { renderDbShop(live, tabs); return; }
+  state.dbShop = "";
 
   contentElement().innerHTML = '<div class="content db db-wide"' + (ur ? ' dir="rtl"' : "") + ">" +
     '<div class="db-top"><p class="db-date">' + escapeHtml(new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })) + "</p>" +
-      '<div class="db-quick">' + bigActionsHtml() + "</div></div>" +
+      '<div class="db-quick">' + bigActionsHtml() + "</div></div>" + tabs +
 
     // 1. Today
     '<section class="db-today">' +
@@ -1462,8 +1471,8 @@ function renderDashboard(data) {
         (sm.cashInHand != null ? '<button type="button" onclick="state.cashTab=\'hand\';' + go("cash") + '"><small>' + escapeHtml(t("Cash in hand, all shops")) + '</small><b dir="ltr">' + qsMoney(sm.cashInHand) + "</b></button>" : "") +
       "</div></section>" +
 
-    // 2. Shops (one card each; tap for the full picture)
-    shopCards +
+    // 2. Shops: the tabs above (tap one for that shop only)
+    (tabs ? "" : shopCards) +
 
     '<div class="db-cols"><div class="db-col">' +
       // 3. What needs you
@@ -7508,6 +7517,12 @@ const UR = {
   "Side menu, big buttons": "سائیڈ مینو، بڑے بٹن", "Menu on top, more room": "مینو اوپر، زیادہ جگہ", "Icon menu, big coloured tiles": "آئیکن مینو، رنگین ٹائلز", "Soft frosted panels": "شیشے جیسے پینل", "Like an account book": "کھاتے جیسا",
   "On a phone the menu stays simple; the style shows on a computer.": "فون پر مینو سادہ رہتا ہے؛ انداز کمپیوٹر پر نظر آئے گا۔",
   "Classic": "کلاسک", "Calm": "پُرسکون", "Emerald": "سبز", "Ocean": "سمندری", "Graphite": "گریفائٹ", "Midnight": "رات",
+  "All shops": "تمام دکانیں", "Sold most": "سب سے زیادہ بکا", "Cash in hand now": "اس وقت ہاتھ میں کیش",
+  "Shop book": "دکان کا کھاتہ", "Each shop day by day: sale, money, expenses, cash handed": "ہر دکان دن بہ دن: سیل، رقم، خرچے، جمع کرایا کیش",
+  "Each shop day by day. Tap a day to see its bills, payments, expenses and handovers.": "ہر دکان دن بہ دن۔ کسی دن پر ٹیپ کریں اور اس دن کے بل، وصولیاں، خرچے اور جمع کرایا کیش دیکھیں۔",
+  "Day by day": "دن بہ دن", "Daily": "روزانہ", "Monthly": "ماہانہ", "Last 7 days": "پچھلے 7 دن", "Cash kept": "باقی کیش", "Cash handed over": "جمع کرایا کیش",
+  "Money received": "وصول رقم", "No work in this shop in these days.": "ان دنوں میں اس دکان میں کوئی کام نہیں ہوا۔", "Day": "دن", "Sale": "سیل",
+  "Cash kept = cash received − expenses − cash handed over (that day).": "باقی کیش = وصول نقد − خرچے − جمع کرایا کیش (اسی دن)۔", "waiting for Received": "وصولی کا انتظار",
   "Cash in hand": "ہاتھ میں کیش", "Received today": "آج وصول", "Handed over today": "آج جمع کرایا", "Hand over cash": "کیش جمع کرائیں", "Hand over": "جمع کرائیں",
   "Amount": "رقم", "Recent": "حالیہ", "No cash yet.": "ابھی کوئی کیش نہیں۔", "Handover saved.": "جمع کرانا محفوظ ہو گیا۔",
   "Cash from sales and payments received at this shop.": "اس دکان پر سیل اور وصولی کا کیش۔", "Example: given to owner": "مثلاً: مالک کو دیا",
@@ -7653,7 +7668,7 @@ const MODULE_LABELS = [
 
 // Which module opens each page. A page opens if the user has any of them.
 const PAGE_MODULES = {
-  accounts: ["customers", "suppliers"], help: [], reportshub: ["daily", "reports", "monthexp"],
+  accounts: ["customers", "suppliers"], help: [], reportshub: ["daily", "reports", "monthexp"], shopbook: ["admin"],
   home: [], dashboard: ["dashboard"], quicksale: ["quicksale", "sales"], quickpurchase: ["quickpurchase", "purchases"],
   bills: ["quicksale", "quickpurchase", "inward", "shopreturn", "stockin", "mystock", "sales", "purchases", "quotes"], inward: ["inward"], mystock: ["mystock"], goodsin: ["stockin", "quickpurchase", "shopreturn"],
   quote: ["quotes"], receive: ["receivepay"], cash: ["cash", "cashkeep", "quickpurchase"], daily: ["reports"], warranty: ["warranty"], jobs: ["jobs"],
@@ -9056,7 +9071,7 @@ if ("serviceWorker" in navigator && /^https?:/.test(location.protocol)) {
    when it opens, every 10 minutes and whenever it comes back to the screen.
    When a newer version is online, an "Update" bar appears; one tap loads it.
    ============================================================ */
-const APP_VERSION = "20261212-theme1";
+const APP_VERSION = "20261218-book2";
 
 async function checkForUpdate() {
   if (!/^https?:/.test(location.protocol) || state.updateShown) return;
@@ -12255,6 +12270,7 @@ async function partyCard(type, id) {
 /* ============================================================ REPORTS: one page with every report ============================================================ */
 function renderReportsHub() {
   const items = [
+    ["shopbook", "▥", "Shop book", "Each shop day by day: sale, money, expenses, cash handed"],
     ["daily", "◷", "Daily Report", "Today's sales, cash and credit, by shop"],
     ["reports", "▤", "Reports", "Profit and sales by item"],
     ["incentives", "★", isAdminUser() ? "Incentive Report" : "My Incentive", "Each salesman's incentive"],
@@ -12308,6 +12324,7 @@ document.addEventListener("click", function (e) {
   const el = e.target.closest && e.target.closest("[data-card]");
   if (!el) return;
   e.preventDefault(); e.stopPropagation();
+  CARD_BACK_ARMED = cardSnapshot(el.closest(".cost-card"));      // opened from inside a card → that card gets a Back button
   const v = el.dataset.card, i = v.indexOf(":");
   openCard(v.slice(0, i), v.slice(i + 1));
 }, true);
@@ -12330,13 +12347,30 @@ async function openCard(kind, id) {
   } catch (error) { showError(error.message || "Could not open."); }
 }
 
+/* Cards opened from inside a card remember the card before: "‹ Back" returns to it (a chain, so bill → customer → bill works). */
+let CARD_BACK_ARMED = null;
+function cardSnapshot(card) {
+  if (!card) return null;
+  const c = card.cloneNode(true);
+  c.querySelectorAll(".card-x, .card-back").forEach(function (x) { x.remove(); });
+  const box = card.closest(".card-sheet");
+  return { cls: String(card.className).replace(/\bcost-card\b/, "").trim(), html: c.innerHTML, prev: box ? box._back || null : null };
+}
 function cardBox(cls, html) {
+  const loading = html.indexOf('class="empty">' + escapeHtml(t("Loading..."))) !== -1;
+  const back = CARD_BACK_ARMED;
+  if (!loading) CARD_BACK_ARMED = null;
   document.querySelectorAll(".cost-modal.card-sheet").forEach(function (x) { x.remove(); });   // one card at a time
   const box = document.createElement("div");
   box.className = "cost-modal card-sheet";
-  box.innerHTML = '<div class="cost-card ' + cls + '" role="dialog" aria-modal="true"><button type="button" class="card-x" aria-label="' + escapeHtml(t("Close")) + '">×</button>' + html + "</div>";
+  box._back = back;
+  box.innerHTML = '<div class="cost-card ' + cls + '" role="dialog" aria-modal="true">' + (back ? '<button type="button" class="card-back">‹ ' + escapeHtml(t("Back")) + "</button>" : "") +
+    '<button type="button" class="card-x" aria-label="' + escapeHtml(t("Close")) + '">×</button>' + html + "</div>";
   document.body.appendChild(box);
-  box.addEventListener("click", function (e) { if (e.target === box || e.target.classList.contains("card-x")) box.remove(); });
+  box.addEventListener("click", function (e) {
+    if (e.target.classList.contains("card-back") && back) { CARD_BACK_ARMED = back.prev; cardBox(back.cls, back.html); return; }
+    if (e.target === box || e.target.classList.contains("card-x")) box.remove();
+  });
   try { history.pushState({ page: state.page, card: true }, ""); } catch (x) {}
   return box;
 }
@@ -14077,7 +14111,8 @@ async function openShopSummary(id) {
         .map(function (x) { return "<dt>" + escapeHtml(t(x[0])) + '</dt><dd dir="ltr">' + qsMoney(x[1]) + "</dd>"; }).join("") + "</dl>" +
       (r.top && r.top.length ? '<div class="ss-top"><small>' + escapeHtml(t("Sold most")) + "</small>" + r.top.slice(0, 5).map(function (x) { return '<span dir="ltr">' + formatNumber(x.qty) + " × " + escapeHtml(x.name) + "</span>"; }).join("") + "</div>" : "") + "</div>";
   };
-  cardBox("card-wide ss-card", '<div class="pc-head"><div><h3>' + escapeHtml(d.name) + "</h3><small>" + escapeHtml(t("Cash in hand now")) + ': <b dir="ltr">' + qsMoney(d.inHand) + "</b></small></div></div>" +
+  cardBox("card-wide ss-card", '<div class="pc-head"><div><h3>' + escapeHtml(d.name) + "</h3><small>" + escapeHtml(t("Cash in hand now")) + ': <b dir="ltr">' + qsMoney(d.inHand) + "</b></small></div>" +
+    '<button type="button" class="btn primary" onclick="this.closest(\'.cost-modal\').remove();state.sb={shopId:\'' + escapeHtml((d.shopId || id)) + '\'};showPage(\'shopbook\')">▥ ' + escapeHtml(t("Day by day")) + " ›</button></div>" +
     '<div class="ss-grid">' + col("Today", d.today) + col("This month", d.month) + col("Last month", d.lastMonth) + "</div>");
 }
 
@@ -14132,3 +14167,178 @@ function darkUnfix() {
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })();
+
+
+/* ============================================================
+   SHOP BOOK: one shop day by day (or month by month). Tap a row for that day's bills, payments,
+   expenses and cash handed over. Download as Excel.
+   ============================================================ */
+async function loadShopBook() {
+  const sb = state.sb = state.sb || {};
+  const today = todayInput();
+  if (!sb.to) sb.to = today;
+  if (!sb.from) sb.from = today.slice(0, 8) + "01";
+  if (!sb.group) sb.group = "day";
+  try { sb.data = await call("shopbook", { shopId: sb.shopId || "", from: sb.from, to: sb.to, group: sb.group }); }
+  catch (error) { showError(error.message || "Could not load."); return; }
+  sb.shopId = sb.data.shopId;
+  renderShopBook();
+}
+function sbSet(k, v) {
+  const sb = state.sb;
+  sb[k] = v;
+  if (k === "group") {
+    const t0 = todayInput();
+    if (v === "month") { const d = new Date(); d.setMonth(d.getMonth() - 11); sb.from = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-01"; sb.to = t0; }
+    else { sb.from = t0.slice(0, 8) + "01"; sb.to = t0; }
+  }
+  if (k === "range") {
+    const t0 = new Date(), iso = function (d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+    if (v === "this") { sb.from = iso(t0).slice(0, 8) + "01"; sb.to = iso(t0); }
+    if (v === "last") { const a = new Date(t0.getFullYear(), t0.getMonth() - 1, 1), b = new Date(t0.getFullYear(), t0.getMonth(), 0); sb.from = iso(a); sb.to = iso(b); }
+    if (v === "7") { const a = new Date(t0.getTime() - 6 * 86400000); sb.from = iso(a); sb.to = iso(t0); }
+    sb.group = "day";
+  }
+  loadShopBook();
+}
+function sbLabel(key, group) {
+  if (group === "month") { const d = new Date(key + "-15T12:00:00"); return d.toLocaleDateString("en-GB", { month: "long", year: "numeric" }); }
+  const d = new Date(key + "T12:00:00");
+  return d.toLocaleDateString("en-GB", { weekday: "short", day: "2-digit", month: "short" });
+}
+function renderShopBook() {
+  const sb = state.sb, d = sb.data, T = d.total;
+  const m = function (v) { return v ? qsMoney(v) : '<span class="sb-zero">–</span>'; };
+  const cols = [["bills", "Bills"], ["sales", "Sale"], ["cash", "Cash"], ["online", "Online"], ["cheque", "Cheque"], ["credit", "Credit given"], ["expenses", "Expenses"], ["handed", "Cash handed over"], ["cashLeft", "Cash kept"]];
+  const cell = function (r, c) { return c === "bills" ? formatNumber(r.bills) : (c === "cashLeft" ? '<span class="' + (r.cashLeft < 0 ? "neg" : "") + '">' + m(r.cashLeft) + "</span>" : m(r[c])); };
+  contentElement().innerHTML = '<div class="content sb-page"><div class="toolbar"><div><h2>' + escapeHtml(t("Shop book")) + "</h2><p>" +
+      escapeHtml(t("Each shop day by day. Tap a day to see its bills, payments, expenses and handovers.")) + '</p></div><button type="button" class="btn secondary" onclick="sbExcel()">⇩ Excel</button></div>' +
+    '<div class="sb-shops">' + d.shops.map(function (x) { return '<button type="button" class="' + (x.id === d.shopId ? "sel" : "") + '" onclick="sbSet(\'shopId\',\'' + escapeHtml(x.id) + '\')">' + escapeHtml(x.name) + "</button>"; }).join("") + "</div>" +
+    '<div class="sb-bar"><div class="qs-seg"><button type="button" class="' + (d.group === "day" ? "sel" : "") + '" onclick="sbSet(\'group\',\'day\')">' + escapeHtml(t("Daily")) + '</button><button type="button" class="' + (d.group === "month" ? "sel" : "") + '" onclick="sbSet(\'group\',\'month\')">' + escapeHtml(t("Monthly")) + "</button></div>" +
+      (d.group === "day" ? '<div class="sb-quick"><button type="button" onclick="sbSet(\'range\',\'7\')">' + escapeHtml(t("Last 7 days")) + '</button><button type="button" onclick="sbSet(\'range\',\'this\')">' + escapeHtml(t("This month")) + '</button><button type="button" onclick="sbSet(\'range\',\'last\')">' + escapeHtml(t("Last month")) + "</button></div>" : "") +
+      '<label>' + escapeHtml(t("From")) + ' <input type="date" value="' + d.from + '" onchange="sbSet(\'from\',this.value)"></label><label>' + escapeHtml(t("To")) + ' <input type="date" value="' + d.to + '" max="' + todayInput() + '" onchange="sbSet(\'to\',this.value)"></label></div>' +
+    '<div class="sb-cards"><div class="sb-main"><small>' + escapeHtml(d.name) + " · " + escapeHtml(t("Sale")) + '</small><b dir="ltr">' + qsMoney(T.sales) + "</b><span>" + formatNumber(T.bills) + " " + escapeHtml(t("bills")) + "</span></div>" +
+      [["Money received", T.received], ["Credit given", T.credit], ["Expenses", T.expenses], ["Cash handed over", T.handed], ["Commission", T.commission]].map(function (x) {
+        return '<div><small>' + escapeHtml(t(x[0])) + '</small><b dir="ltr">' + qsMoney(x[1]) + "</b></div>"; }).join("") + "</div>" +
+    (d.rows.length ? '<div class="table-wrap sb-table"><table class="table"><thead><tr><th>' + escapeHtml(t(d.group === "month" ? "Month" : "Day")) + "</th>" +
+      cols.map(function (c) { return '<th class="num">' + escapeHtml(t(c[1])) + "</th>"; }).join("") + "</tr></thead><tbody>" +
+      d.rows.map(function (r) { return '<tr class="sb-row" onclick="sbDay(\'' + r.key + '\')"><td><b>' + escapeHtml(sbLabel(r.key, d.group)) + "</b></td>" + cols.map(function (c) { return '<td class="num" dir="ltr">' + cell(r, c[0]) + "</td>"; }).join("") + "</tr>"; }).join("") +
+      '</tbody><tfoot><tr><td><b>' + escapeHtml(t("Total")) + "</b></td>" + cols.map(function (c) { return '<td class="num" dir="ltr"><b>' + cell(T, c[0]) + "</b></td>"; }).join("") + "</tr></tfoot></table></div>"
+      : '<div class="panel"><p class="empty">' + escapeHtml(t("No work in this shop in these days.")) + "</p></div>") +
+    '<p class="qs-hint">' + escapeHtml(t("Cash kept = cash received − expenses − cash handed over (that day).")) + "</p></div>";
+  updatePageTitle("shopbook");
+}
+async function sbDay(key) {
+  const sb = state.sb;
+  sb.openDay = key;
+  const wait = cardLoading();
+  let r;
+  try { r = await callNet("shopbook", { shopId: sb.shopId, from: sb.data.from, to: sb.data.to, group: sb.data.group, day: key }); } catch (error) { wait.remove(); showError(error.message || "Could not open."); return; }
+  wait.remove();
+  const x = r.detail, row = (r.rows || []).find(function (y) { return y.key === key; }) || {};
+  cardBox("card-wide sb-card", '<div class="pc-head"><div><h3>' + escapeHtml(r.name) + " · " + escapeHtml(sbLabel(key, r.group)) + "</h3><small>" +
+      formatNumber(row.bills || 0) + " " + escapeHtml(t("bills")) + " · " + escapeHtml(t("Sale")) + ' <b dir="ltr">' + qsMoney(row.sales || 0) + "</b></small></div></div>" + sbDetailHtml(r, row));
+}
+function sbDetailHtml(r, row, only) {
+  const x = r.detail;
+  const sec = function (title, list, fn, total) {
+    return "<h4>" + escapeHtml(t(title)) + (total != null ? ' <span dir="ltr">' + qsMoney(total) + "</span>" : "") + "</h4>" + (list.length ? '<div class="sb-dl">' + list.map(fn).join("") + "</div>" : '<p class="qs-hint">' + escapeHtml(t("None")) + "</p>");
+  };
+  const parts = {
+    bills: sec("Bills", x.bills, function (b) { return '<div class="sb-li"><span>' + cardLink("sale", b.saleId, b.no) + " · " + cardLink("customer", b.customerId, b.customer) +
+      (b.items && b.items.length ? '<small class="sb-items">' + b.items.map(function (it) { return cardLink("product", it.productId, it.name) + " ×" + formatNumber(it.qty); }).join(", ") + "</small>" : "") + "<small>" + escapeHtml([r.group === "month" ? formatDate(b.date) : "", b.time, b.by].filter(Boolean).join(" · ")) +
+      '</small></span><b dir="ltr">' + qsMoney(b.total) + "</b>" + (b.total - b.paid > 0.5 ? '<em class="neg" dir="ltr">' + escapeHtml(t("credit")) + " " + qsMoney(b.total - b.paid) + "</em>" : "<em></em>") + "</div>"; }, row.sales),
+    pays: sec("Money received", x.payments, function (q) { return '<div class="sb-li"><span>' + cardLink("customer", q.customerId, q.customer) + "<small>" + escapeHtml(q.method) + (q.ref ? " · " + cardLink("ref", q.ref, q.ref) : "") + " · " + escapeHtml([q.time, q.by].filter(Boolean).join(" · ")) + '</small></span><b dir="ltr" class="' + (q.out ? "neg" : "") + '">' + (q.out ? "−" : "") + qsMoney(q.amount) + "</b><em></em></div>"; }, row.received),
+    exps: sec("Expenses", x.expenses, function (e) { return '<div class="sb-li"><span>' + escapeHtml(e.category) + (e.note ? " · " + escapeHtml(e.note) : "") + "<small>" + escapeHtml([r.group === "month" ? formatDate(e.date) : "", e.by].filter(Boolean).join(" · ")) + '</small></span><b dir="ltr">' + qsMoney(e.amount) + "</b><em></em></div>"; }, row.expenses),
+    hand: sec("Cash handed over", x.handovers, function (h) { return '<div class="sb-li"><span>' + escapeHtml(h.from) + " → " + escapeHtml(h.to) + "<small>" + escapeHtml([h.time, h.status === "Pending" ? t("waiting for Received") : "", h.note].filter(Boolean).join(" · ")) + '</small></span><b dir="ltr">' + qsMoney(h.amount) + "</b><em></em></div>"; }, row.handed)
+  };
+  return (only || ["bills", "pays", "exps", "hand"]).map(function (k) { return parts[k]; }).join("");
+}
+async function sbExcel() {
+  const d = state.sb && state.sb.data;
+  if (!d) return;
+  try {
+    const X = await loadSheetJs();
+    const head = [d.group === "month" ? "Month" : "Day", "Bills", "Sale", "Cash", "Online", "Cheque", "Credit given", "Expenses", "Cash handed over", "Cash kept"];
+    const body = d.rows.slice().reverse().map(function (r) { return [d.group === "month" ? r.key : r.key, r.bills, r.sales, r.cash, r.online, r.cheque, r.credit, r.expenses, r.handed, r.cashLeft]; });
+    const T = d.total;
+    const ws = X.utils.aoa_to_sheet([[d.name + " — " + d.from + " to " + d.to], [], head].concat(body).concat([["Total", T.bills, T.sales, T.cash, T.online, T.cheque, T.credit, T.expenses, T.handed, T.cashLeft]]));
+    ws["!cols"] = head.map(function (h, i) { return { wch: i ? 14 : 12 }; });
+    const wb = X.utils.book_new();
+    X.utils.book_append_sheet(wb, ws, "Shop book");
+    X.writeFile(wb, "Shop book " + d.name + " " + d.from + " to " + d.to + ".xlsx");
+  } catch (error) { showError(error.message || "Could not make the file."); }
+}
+
+
+/* ============================================================
+   DASHBOARD BY SHOP: [All shops] [ARHAM ELECTRONICS] [NASHCO] [GM ELECTRONICS].
+   Picking a shop shows only that shop: its sale, payments, credit, expenses, cash, and today's bills.
+   ============================================================ */
+function dbShopTabsHtml(shops) {
+  if (!shops || shops.length < 2) return "";
+  const list = shops.filter(function (x) { return x.main; }).concat(shops.filter(function (x) { return !x.main; }).reverse());   // main shop first, then the newest shops
+  const all = shops.reduce(function (a, x) { a.s += x.sales || 0; a.b += x.bills || 0; a.c += x.inHand || 0; return a; }, { s: 0, b: 0, c: 0 });
+  return '<div class="db-shoptabs"><button type="button" class="' + (!state.dbShop ? "sel" : "") + '" onclick="dbShopSet(\'\')"><b>' + escapeHtml(t("All shops")) + "</b>" +
+    '<small dir="ltr">' + escapeHtml(t("Today")) + " " + qsMoney(all.s) + " · " + formatNumber(all.b) + " " + escapeHtml(t("bills")) + '</small><small dir="ltr">' + escapeHtml(t("Cash")) + " " + qsMoney(all.c) + "</small></button>" +
+    list.map(function (x) {
+      return '<button type="button" class="' + (state.dbShop === x.id ? "sel" : "") + '" onclick="dbShopSet(\'' + escapeHtml(x.id) + '\')"><b>' + escapeHtml(x.name) + "</b>" +
+        '<small dir="ltr">' + escapeHtml(t("Today")) + " " + qsMoney(x.sales) + " · " + formatNumber(x.bills) + " " + escapeHtml(t(x.bills === 1 ? "bill" : "bills")) + "</small>" +
+        '<small dir="ltr">' + escapeHtml(t("Cash")) + " " + qsMoney(x.inHand) + "</small></button>";
+    }).join("") + "</div>";
+}
+function dbShopSet(id) {
+  state.dbShop = id || "";
+  renderDashboard(state.dashboard || (function () { try { return JSON.parse(localStorage.getItem("erpDashboard") || "null"); } catch (e) { return null; } })());
+}
+async function renderDbShop(shops, tabs) {
+  const id = state.dbShop, sh = shops.find(function (x) { return x.id === id; }) || {};
+  const ur = getLang() === "ur";
+  contentElement().innerHTML = '<div class="content db db-wide db-shopview"' + (ur ? ' dir="rtl"' : "") + ">" +
+    '<div class="db-top"><p class="db-date">' + escapeHtml(new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })) + "</p>" +
+    '<div class="db-quick">' + bigActionsHtml() + "</div></div>" + tabs + '<div id="dbShopBox"><p class="empty">' + escapeHtml(t("Loading...")) + "</p></div></div>";
+  const today = todayInput();
+  let s, b;
+  try {
+    const r = await Promise.all([call("shopsummary", { shopId: id }), call("shopbook", { shopId: id, from: today, to: today, day: today })]);
+    s = r[0]; b = r[1];
+  } catch (error) { const box = $("dbShopBox"); if (box) box.innerHTML = '<p class="empty">' + escapeHtml(error.message || "Could not load.") + "</p>"; return; }
+  if (state.page !== "dashboard" || state.dbShop !== id || !$("dbShopBox")) return;
+  const row = (b.rows || [])[0] || {};
+  const T = s.today, M = s.month, L = s.lastMonth;
+  const tile = function (label, v, extra, on) { return '<' + (on ? 'button type="button" onclick="' + on + '"' : "div") + "><small>" + escapeHtml(t(label)) + '</small><b dir="ltr">' + qsMoney(v) + "</b>" + (extra ? "<span>" + extra + "</span>" : "") + "</" + (on ? "button" : "div") + ">"; };
+  const shopName = s.name.replace(/'/g, "\\'");
+  const goPays = "mi.shop='" + escapeHtml(shopName) + "';state.cashTab='in';showPage('cash')";
+  const goBook = "state.sb={shopId:'" + escapeHtml(id) + "'};showPage('shopbook')";
+  const goExp = "showPage('expenses')";
+  const mcol = function (label, r) {
+    return '<div class="dbs-mcol"><h4>' + escapeHtml(t(label)) + '</h4><b class="dbs-big" dir="ltr">' + qsMoney(r.sales) + "</b><small>" + formatNumber(r.bills) + " " + escapeHtml(t("bills")) + " · " + formatNumber(r.units) + " " + escapeHtml(t("units")) + "</small>" +
+      '<dl class="ss-dl">' + [["Money received", r.received], ["Cash", r.cash], ["Online", r.online], ["Cheque", r.cheque], ["Credit given", r.credit], ["Expenses", r.expenses], ["Commission", r.commission]]
+        .filter(function (x) { return x[0] === "Money received" || x[1]; }).map(function (x) { return "<dt>" + escapeHtml(t(x[0])) + '</dt><dd dir="ltr">' + qsMoney(x[1]) + "</dd>"; }).join("") + "</dl>" +
+      (r.top && r.top.length ? '<div class="ss-top"><small>' + escapeHtml(t("Sold most")) + "</small>" + r.top.slice(0, 5).map(function (x) { return '<span dir="ltr">' + formatNumber(x.qty) + " × " + escapeHtml(x.name) + "</span>"; }).join("") + "</div>" : "") + "</div>";
+  };
+  $("dbShopBox").innerHTML =
+    '<div class="dbs-head"><div><h2>' + escapeHtml(s.name) + "</h2>" + (s.place && s.place !== s.name ? "<small>" + escapeHtml(s.place) + "</small>" : "") + "</div>" +
+      '<div class="dbs-links"><button type="button" class="btn secondary" onclick="' + goPays + '">₨ ' + escapeHtml(t("Payments")) + ' ›</button><button type="button" class="btn secondary" onclick="' + goExp + '">◈ ' + escapeHtml(t("Expenses")) + ' ›</button><button type="button" class="btn primary" onclick="' + goBook + '">▥ ' + escapeHtml(t("Day by day")) + " ›</button></div></div>" +
+    '<section class="db-today dbs-today">' +
+      '<button type="button" class="db-hero" onclick="sbDayFor(\'' + escapeHtml(id) + "','" + today + '\')"><small>' + escapeHtml(t("Sold today")) + '</small><b dir="ltr">' + qsMoney(T.sales) + "</b><span>" + formatNumber(T.bills) + " " + escapeHtml(t("bills")) + "</span></button>" +
+      '<div class="db-today-split">' +
+        tile("Cash", T.cash, "", goPays) + tile("Online", T.online + T.cheque, T.cheque ? escapeHtml(t("Cheque")) + " " + qsMoney(T.cheque) : "", goPays) + tile("Credit given", T.credit) +
+        tile("Expenses", T.expenses, "", goExp) + tile("Cash in hand now", s.inHand, "", "state.cashTab='hand';showPage('cash')") +
+      "</div></section>" +
+    '<div class="db-cols"><div class="db-col">' +
+      '<section class="db-block"><h3>' + escapeHtml(t("Today")) + "</h3>" + sbDetailHtml(b, row, ["bills", "pays"]) + "</section>" +
+    '</div><div class="db-col">' +
+      '<section class="db-block"><h3>' + escapeHtml(t("Expenses")) + " · " + escapeHtml(t("Cash handed over")) + "</h3>" + sbDetailHtml(b, row, ["exps", "hand"]) + "</section>" +
+      '<section class="db-block dbs-months">' + mcol("This month", M) + mcol("Last month", L) + "</section>" +
+    "</div></div>";
+}
+async function sbDayFor(shopId, day) {
+  const sb = state.sb = state.sb || {};
+  const keep = sb.data, keepId = sb.shopId;
+  sb.shopId = shopId;
+  sb.data = { from: day, to: day, group: "day" };
+  CARD_BACK_ARMED = null;
+  await sbDay(day);
+  sb.data = keep; sb.shopId = keepId || shopId;
+}
