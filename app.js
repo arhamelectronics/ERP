@@ -1339,6 +1339,9 @@ async function loadIncentiveReport(dateFrom, dateTo) {
     owner ? call("userpick", {}).catch(function () { return state.pickUsers || []; }) : Promise.resolve([])]);
   state.pickUsers = results[2] || [];
   renderIncentiveReport(results[1]);
+  if (state.user && state.user.profitShare) {
+    try { const ps = await call("profitshare", {}); state.ps = ps; incShareCard(ps); } catch (e) { /* not set */ }
+  }
 
 }
 
@@ -7567,6 +7570,7 @@ const UR = {
   "Every shop apart, then the total and your profit.": "ہر دکان الگ، پھر کل اور آپ کا منافع۔", "Profit on goods": "مال کا منافع", "Cost of goods": "مال کی لاگت", "What was sold": "کیا بکا",
   "Net profit, all shops": "سب دکانوں کا خالص منافع", "My profit": "میرا منافع", "no cost": "لاگت نہیں", "A closed shop's numbers are counted with the shop its goods went to.": "بند دکان کا حساب اس دکان میں گنا جاتا ہے جہاں اس کا مال گیا۔",
   "Item": "آئٹم",
+  "My profit share": "میرا منافع کا حصہ", "Paid to me": "مجھے ملا", "Still to get": "ابھی لینا ہے",
   "Shop book": "دکان کا کھاتہ", "Each shop day by day: sale, money, expenses, cash handed": "ہر دکان دن بہ دن: سیل، رقم، خرچے، جمع کرایا کیش",
   "Each shop day by day. Tap a day to see its bills, payments, expenses and handovers.": "ہر دکان دن بہ دن۔ کسی دن پر ٹیپ کریں اور اس دن کے بل، وصولیاں، خرچے اور جمع کرایا کیش دیکھیں۔",
   "Day by day": "دن بہ دن", "Daily": "روزانہ", "Monthly": "ماہانہ", "Last 7 days": "پچھلے 7 دن", "Cash kept": "باقی کیش", "Cash handed over": "جمع کرایا کیش",
@@ -9120,7 +9124,7 @@ if ("serviceWorker" in navigator && /^https?:/.test(location.protocol)) {
    when it opens, every 10 minutes and whenever it comes back to the screen.
    When a newer version is online, an "Update" bar appears; one tap loads it.
    ============================================================ */
-const APP_VERSION = "20261218-report1";
+const APP_VERSION = "20261218-report2";
 
 async function checkForUpdate() {
   if (!/^https?:/.test(location.protocol) || state.updateShown) return;
@@ -14697,4 +14701,30 @@ function renderMonthReport() {
     d.shops.map(shopHtml).join("") +
     '<p class="qs-hint">' + escapeHtml(t("A closed shop's numbers are counted with the shop its goods went to.")) + " " + escapeHtml(t("Salaries and monthly costs come from Monthly Expenses (Reports). Expenses are the day-to-day expenses of every shop. The month that is running changes until it ends.")) + "</p></div>";
   updatePageTitle("monthreport");
+}
+
+
+/* The manager's own profit share, on top of his incentive page (his phone). */
+function incShareCard(d) {
+  if (!d || !d.setting || state.page !== "incentives") return;
+  const host = document.querySelector(".content");
+  if (!host || host.querySelector(".inc-share")) return;
+  const s = d.setting, now = d.months[0] || {};
+  const box = document.createElement("section");
+  box.className = "panel inc-share";
+  box.innerHTML = '<h3>' + escapeHtml(t("My profit share")) + " · " + s.percent + "%</h3>" +
+    '<div class="sb-cards ps-cards">' +
+      '<div class="sb-main"><small>' + escapeHtml(psMonthName(now.month || todayInput().slice(0, 7))) + " · " + escapeHtml(t("so far")) + '</small><b dir="ltr">' + qsMoney(now.share || 0) + "</b><span>" +
+        escapeHtml(t("Net profit, all shops")) + ' <b dir="ltr">' + qsMoney(now.net || 0) + "</b></span></div>" +
+      '<div><small>' + escapeHtml(t("earned (all months)")) + '</small><b dir="ltr">' + qsMoney(d.earned) + "</b></div>" +
+      '<div><small>' + escapeHtml(t("Paid to me")) + '</small><b dir="ltr">' + qsMoney(d.paid) + "</b></div>" +
+      '<div class="' + (d.due > 0.5 ? "mc-due" : "") + '"><small>' + escapeHtml(t("Still to get")) + '</small><b dir="ltr">' + qsMoney(d.due) + "</b></div>" +
+      (d.carry < -0.5 ? '<div class="mc-due"><small>' + escapeHtml(t("Loss to cover first")) + '</small><b dir="ltr">' + qsMoney(-d.carry) + "</b></div>" : "") +
+    "</div>" +
+    '<div class="sb-dl">' + d.months.map(function (r) {
+      return '<div class="sb-li"><span><b>' + escapeHtml(psMonthName(r.month)) + "</b>" + (r.running ? " (" + escapeHtml(t("so far")) + ")" : "") + "<small>" + escapeHtml(t("Net profit")) + " " + qsMoney(r.net) +
+        (r.lossBefore < -0.5 ? " · " + escapeHtml(t("Loss from before")) + " " + qsMoney(-r.lossBefore) : "") + '</small></span><b dir="ltr">' + qsMoney(r.share) + "</b><em></em></div>"; }).join("") + "</div>" +
+    (canOpen("monthreport") ? '<div class="form-actions"><button type="button" class="btn secondary" onclick="state.mrMonth=\'\';showPage(\'monthreport\')">▣ ' + escapeHtml(t("Monthly report")) + " ›</button></div>" : "");
+  const anchor = host.querySelector(".toolbar");
+  if (anchor && anchor.nextSibling) host.insertBefore(box, anchor.nextSibling); else host.insertBefore(box, host.firstChild);
 }
