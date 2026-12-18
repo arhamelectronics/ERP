@@ -7518,6 +7518,12 @@ const UR = {
   "On a phone the menu stays simple; the style shows on a computer.": "فون پر مینو سادہ رہتا ہے؛ انداز کمپیوٹر پر نظر آئے گا۔",
   "Classic": "کلاسک", "Calm": "پُرسکون", "Emerald": "سبز", "Ocean": "سمندری", "Graphite": "گریفائٹ", "Midnight": "رات",
   "All shops": "تمام دکانیں", "Sold most": "سب سے زیادہ بکا", "Cash in hand now": "اس وقت ہاتھ میں کیش",
+  "Waiting for you": "آپ کا انتظار",
+  "Table": "ٹیبل", "Day book pages": "روزنامچہ صفحات", "Sale & money in": "سیل اور آمد", "Money out": "رقم باہر گئی", "Total sale": "کل سیل", "No sale": "کوئی سیل نہیں",
+  "Nothing went out": "کچھ باہر نہیں گیا", "Cash from before": "پچھلا کیش", "Cash in today": "آج آیا کیش", "Cash out today": "آج گیا کیش", "Cash at day end": "دن کے آخر میں کیش",
+  "One page for each day, like the paper day book.": "ہر دن کا ایک صفحہ، کاغذ والے روزنامچے کی طرح۔", "No cost on this bill": "اس بل پر لاگت نہیں", "Cash out": "کیش باہر",
+  "Profit = sale − cost of the goods − commission. ? means a bill has an item with no cost yet.": "منافع = سیل − مال کی لاگت − کمیشن۔ ? کا مطلب ہے بل کی کسی چیز کی لاگت ابھی نہیں ڈالی گئی۔",
+  "Profit": "منافع", "Expense": "خرچہ", "Credit": "ادھار",
   "Shop book": "دکان کا کھاتہ", "Each shop day by day: sale, money, expenses, cash handed": "ہر دکان دن بہ دن: سیل، رقم، خرچے، جمع کرایا کیش",
   "Each shop day by day. Tap a day to see its bills, payments, expenses and handovers.": "ہر دکان دن بہ دن۔ کسی دن پر ٹیپ کریں اور اس دن کے بل، وصولیاں، خرچے اور جمع کرایا کیش دیکھیں۔",
   "Day by day": "دن بہ دن", "Daily": "روزانہ", "Monthly": "ماہانہ", "Last 7 days": "پچھلے 7 دن", "Cash kept": "باقی کیش", "Cash handed over": "جمع کرایا کیش",
@@ -9071,7 +9077,7 @@ if ("serviceWorker" in navigator && /^https?:/.test(location.protocol)) {
    when it opens, every 10 minutes and whenever it comes back to the screen.
    When a newer version is online, an "Update" bar appears; one tap loads it.
    ============================================================ */
-const APP_VERSION = "20261218-book2";
+const APP_VERSION = "20261218-book3";
 
 async function checkForUpdate() {
   if (!/^https?:/.test(location.protocol) || state.updateShown) return;
@@ -12725,7 +12731,8 @@ function qsStructRow() {
    ============================================================ */
 const ATT_TITLES = { pay: "Payments to check", cash: "Cash handed to you", short: "Sold without ERP stock", goodsin: "Goods In waiting for a bill", low: "Low stock" };
 
-async function openAttention(kind) {
+async function openAttention(kind, shopId) {
+  state.attShop = shopId || "";
   const wait = cardLoading();
   let d;
   try { d = await call("attentionlist", { kind: kind }); } catch (error) { wait.remove(); showError(error.message || "Could not open."); return; }
@@ -12734,6 +12741,7 @@ async function openAttention(kind) {
 }
 
 function attRender(kind, items) {
+  if (state.attShop && (kind === "pay" || kind === "cash")) items = (items || []).filter(function (x) { return (kind === "pay" ? x.shopId : x.fromShopId) === state.attShop; });
   state.attItems = items; state.attKind = kind;
   const open = document.querySelector(".card-sheet.att-sheet");
   const html = attHtml(kind, items);
@@ -14179,6 +14187,13 @@ async function loadShopBook() {
   if (!sb.to) sb.to = today;
   if (!sb.from) sb.from = today.slice(0, 8) + "01";
   if (!sb.group) sb.group = "day";
+  if (sb.view === "pages") {
+    try { sb.pages = await call("shopdaybook", { shopId: sb.shopId || "", from: sb.from, to: sb.to }); }
+    catch (error) { showError(error.message || "Could not load."); return; }
+    sb.shopId = sb.pages.shopId;
+    renderDayBookPages();
+    return;
+  }
   try { sb.data = await call("shopbook", { shopId: sb.shopId || "", from: sb.from, to: sb.to, group: sb.group }); }
   catch (error) { showError(error.message || "Could not load."); return; }
   sb.shopId = sb.data.shopId;
@@ -14187,6 +14202,7 @@ async function loadShopBook() {
 function sbSet(k, v) {
   const sb = state.sb;
   sb[k] = v;
+  if (k === "view" && v === "pages") sb.group = "day";
   if (k === "group") {
     const t0 = todayInput();
     if (v === "month") { const d = new Date(); d.setMonth(d.getMonth() - 11); sb.from = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-01"; sb.to = t0; }
@@ -14196,6 +14212,7 @@ function sbSet(k, v) {
     const t0 = new Date(), iso = function (d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
     if (v === "this") { sb.from = iso(t0).slice(0, 8) + "01"; sb.to = iso(t0); }
     if (v === "last") { const a = new Date(t0.getFullYear(), t0.getMonth() - 1, 1), b = new Date(t0.getFullYear(), t0.getMonth(), 0); sb.from = iso(a); sb.to = iso(b); }
+    if (v === "today") { sb.from = iso(t0); sb.to = iso(t0); }
     if (v === "7") { const a = new Date(t0.getTime() - 6 * 86400000); sb.from = iso(a); sb.to = iso(t0); }
     sb.group = "day";
   }
@@ -14214,6 +14231,7 @@ function renderShopBook() {
   contentElement().innerHTML = '<div class="content sb-page"><div class="toolbar"><div><h2>' + escapeHtml(t("Shop book")) + "</h2><p>" +
       escapeHtml(t("Each shop day by day. Tap a day to see its bills, payments, expenses and handovers.")) + '</p></div><button type="button" class="btn secondary" onclick="sbExcel()">⇩ Excel</button></div>' +
     '<div class="sb-shops">' + d.shops.map(function (x) { return '<button type="button" class="' + (x.id === d.shopId ? "sel" : "") + '" onclick="sbSet(\'shopId\',\'' + escapeHtml(x.id) + '\')">' + escapeHtml(x.name) + "</button>"; }).join("") + "</div>" +
+    sbViewSeg("table") +
     '<div class="sb-bar"><div class="qs-seg"><button type="button" class="' + (d.group === "day" ? "sel" : "") + '" onclick="sbSet(\'group\',\'day\')">' + escapeHtml(t("Daily")) + '</button><button type="button" class="' + (d.group === "month" ? "sel" : "") + '" onclick="sbSet(\'group\',\'month\')">' + escapeHtml(t("Monthly")) + "</button></div>" +
       (d.group === "day" ? '<div class="sb-quick"><button type="button" onclick="sbSet(\'range\',\'7\')">' + escapeHtml(t("Last 7 days")) + '</button><button type="button" onclick="sbSet(\'range\',\'this\')">' + escapeHtml(t("This month")) + '</button><button type="button" onclick="sbSet(\'range\',\'last\')">' + escapeHtml(t("Last month")) + "</button></div>" : "") +
       '<label>' + escapeHtml(t("From")) + ' <input type="date" value="' + d.from + '" onchange="sbSet(\'from\',this.value)"></label><label>' + escapeHtml(t("To")) + ' <input type="date" value="' + d.to + '" max="' + todayInput() + '" onchange="sbSet(\'to\',this.value)"></label></div>' +
@@ -14284,7 +14302,7 @@ function dbShopTabsHtml(shops) {
     list.map(function (x) {
       return '<button type="button" class="' + (state.dbShop === x.id ? "sel" : "") + '" onclick="dbShopSet(\'' + escapeHtml(x.id) + '\')"><b>' + escapeHtml(x.name) + "</b>" +
         '<small dir="ltr">' + escapeHtml(t("Today")) + " " + qsMoney(x.sales) + " · " + formatNumber(x.bills) + " " + escapeHtml(t(x.bills === 1 ? "bill" : "bills")) + "</small>" +
-        '<small dir="ltr">' + escapeHtml(t("Cash")) + " " + qsMoney(x.inHand) + "</small></button>";
+        '<small dir="ltr">' + escapeHtml(t("Cash")) + " " + qsMoney(x.inHand) + "</small>" + dbShopBadges(x) + "</button>";
     }).join("") + "</div>";
 }
 function dbShopSet(id) {
@@ -14317,7 +14335,8 @@ async function renderDbShop(shops, tabs) {
         .filter(function (x) { return x[0] === "Money received" || x[1]; }).map(function (x) { return "<dt>" + escapeHtml(t(x[0])) + '</dt><dd dir="ltr">' + qsMoney(x[1]) + "</dd>"; }).join("") + "</dl>" +
       (r.top && r.top.length ? '<div class="ss-top"><small>' + escapeHtml(t("Sold most")) + "</small>" + r.top.slice(0, 5).map(function (x) { return '<span dir="ltr">' + formatNumber(x.qty) + " × " + escapeHtml(x.name) + "</span>"; }).join("") + "</div>" : "") + "</div>";
   };
-  $("dbShopBox").innerHTML =
+  const waiting = dbShopBadges(sh);
+  $("dbShopBox").innerHTML = (waiting ? '<div class="dbs-wait"><span>' + escapeHtml(t("Waiting for you")) + ":</span>" + waiting + "</div>" : "") +
     '<div class="dbs-head"><div><h2>' + escapeHtml(s.name) + "</h2>" + (s.place && s.place !== s.name ? "<small>" + escapeHtml(s.place) + "</small>" : "") + "</div>" +
       '<div class="dbs-links"><button type="button" class="btn secondary" onclick="' + goPays + '">₨ ' + escapeHtml(t("Payments")) + ' ›</button><button type="button" class="btn secondary" onclick="' + goExp + '">◈ ' + escapeHtml(t("Expenses")) + ' ›</button><button type="button" class="btn primary" onclick="' + goBook + '">▥ ' + escapeHtml(t("Day by day")) + " ›</button></div></div>" +
     '<section class="db-today dbs-today">' +
@@ -14341,4 +14360,57 @@ async function sbDayFor(shopId, day) {
   CARD_BACK_ARMED = null;
   await sbDay(day);
   sb.data = keep; sb.shopId = keepId || shopId;
+}
+
+
+/* Waiting for the owner, shown on the shop's own button: cash it handed over to confirm, payments to check. */
+function dbShopBadges(x) {
+  let h = "";
+  if (x.toConfirm > 0) h += '<span class="dbs-badge cash" role="button" onclick="event.stopPropagation();openAttention(\'cash\',\'' + escapeHtml(x.id) + '\')">🔔 <b dir="ltr">' + qsMoney(x.toConfirm) + "</b> " + escapeHtml(t("to confirm")) + "</span>";
+  if (x.toCheck > 0) h += '<span class="dbs-badge pay" role="button" onclick="event.stopPropagation();openAttention(\'pay\',\'' + escapeHtml(x.id) + '\')">₨ ' + formatNumber(x.toCheck) + " " + escapeHtml(t("to check")) + "</span>";
+  return h ? '<span class="dbs-badges">' + h + "</span>" : "";
+}
+
+function sbViewSeg(on) {
+  return '<div class="sb-views"><button type="button" class="' + (on === "table" ? "sel" : "") + '" onclick="sbSet(\'view\',\'table\')">▦ ' + escapeHtml(t("Table")) + '</button><button type="button" class="' + (on === "pages" ? "sel" : "") + '" onclick="sbSet(\'view\',\'pages\')">▥ ' + escapeHtml(t("Day book pages")) + "</button></div>";
+}
+
+/* Day book pages: like the paper day book. One page per day; newest first. */
+function renderDayBookPages() {
+  const sb = state.sb, d = sb.pages;
+  const m = function (v) { return '<span dir="ltr">' + qsMoney(v) + "</span>"; };
+  const how = function (b) {
+    const parts = Object.keys(b.paidBy || {}).map(function (k) { return t(k === "cash" ? "Cash" : (k === "cheque" ? "Cheque" : "Online")) + " " + qsMoney(b.paidBy[k]); });
+    if (b.credit > 0.5) parts.push(t("Credit") + " " + qsMoney(b.credit));
+    return parts.join(" · ");
+  };
+  const pageHtml = function (pg) {
+    const left = pg.bills.map(function (b) {
+      return '<tr><td class="dbk-what">' + cardLink("sale", b.saleId, b.no) + " · " + cardLink("customer", b.customerId, b.customer || "-") +
+        '<div class="dbk-items">' + b.items.map(function (it) { return "(" + formatNumber(it.qty) + ") " + cardLink("product", it.productId, it.name); }).join(" ") + "</div>" +
+        '<small>' + escapeHtml(how(b)) + (b.by ? " · " + escapeHtml(b.by) : "") + '</small></td><td class="num dbk-profit' + (b.profit < 0 ? " neg" : "") + '">' + (b.noCost ? '<span title="' + escapeHtml(t("No cost on this bill")) + '">?</span> ' : "") + m(b.profit) + '</td><td class="num">' + m(b.total) + "</td></tr>";
+    }).join("") +
+      pg.received.map(function (r) {
+        return '<tr class="dbk-rec"><td>' + escapeHtml(t("Received")) + ": " + cardLink("customer", r.customerId, r.customer || "-") + (r.ref ? " · " + cardLink("ref", r.ref, r.ref) : "") + "<small>" + escapeHtml(t(r.method === "cash" ? "Cash" : (r.method === "cheque" ? "Cheque" : "Online"))) + '</small></td><td></td><td class="num">' + m(r.amount) + "</td></tr>";
+      }).join("") +
+      pg.ins.map(function (r) { return '<tr class="dbk-rec"><td>' + escapeHtml(r.text) + '</td><td></td><td class="num">' + m(r.amount) + "</td></tr>"; }).join("");
+    const right = pg.outs.map(function (o) { return "<tr><td>" + escapeHtml(o.text.replace(/^Expense: /, "")) + '<small>' + escapeHtml(t(o.kind === "expense" ? "Expense" : (o.kind === "handed" ? "Cash handed over" : (o.kind === "commission" ? "Commission" : "Cash out")))) + '</small></td><td class="num">' + m(o.amount) + "</td></tr>"; }).join("");
+    return '<article class="dbk-page"><header><b>' + escapeHtml(d.name) + "</b><span>" + escapeHtml(new Date(pg.day + "T12:00:00").toLocaleDateString("en-GB", { weekday: "long", day: "2-digit", month: "long", year: "numeric" })) + "</span></header>" +
+      '<div class="dbk-sides"><section><h4>' + escapeHtml(t("Sale & money in")) + '</h4><table class="dbk-t"><thead><tr><th>' + escapeHtml(t("Details")) + '</th><th class="num">' + escapeHtml(t("Profit")) + '</th><th class="num">' + escapeHtml(t("Amount")) + "</th></tr></thead><tbody>" +
+        (left || '<tr><td colspan="3" class="dbk-none">' + escapeHtml(t("No sale")) + "</td></tr>") + '</tbody><tfoot><tr><td>' + escapeHtml(t("Total sale")) + '</td><td class="num">' + m(pg.profit) + '</td><td class="num">' + m(pg.sale) + "</td></tr></tfoot></table>" +
+        '<p class="dbk-split">' + [["Cash", pg.split.cash], ["Online", pg.split.online], ["Cheque", pg.split.cheque], ["Credit given", pg.split.credit]].filter(function (x) { return x[1]; }).map(function (x) { return escapeHtml(t(x[0])) + " " + m(x[1]); }).join(" · ") + "</p></section>" +
+      '<section><h4>' + escapeHtml(t("Money out")) + '</h4><table class="dbk-t"><thead><tr><th>' + escapeHtml(t("Details")) + '</th><th class="num">' + escapeHtml(t("Amount")) + "</th></tr></thead><tbody>" +
+        (right || '<tr><td colspan="2" class="dbk-none">' + escapeHtml(t("Nothing went out")) + "</td></tr>") + '</tbody><tfoot><tr><td>' + escapeHtml(t("Total")) + '</td><td class="num">' + m(pg.outTotal) + "</td></tr></tfoot></table></section></div>" +
+      '<footer class="dbk-cash"><div><small>' + escapeHtml(t("Cash from before")) + "</small><b>" + m(pg.bf) + '</b></div><i>+</i><div><small>' + escapeHtml(t("Cash in today")) + "</small><b>" + m(pg.cashIn) + '</b></div><i>−</i><div><small>' + escapeHtml(t("Cash out today")) + "</small><b>" + m(pg.cashOut) + '</b></div><i>=</i><div class="dbk-cf"><small>' + escapeHtml(t("Cash at day end")) + "</small><b>" + m(pg.cf) + "</b></div>" +
+        '<div class="dbk-pf"><small>' + escapeHtml(t("Profit")) + "</small><b>" + m(pg.profit) + "</b></div></footer></article>";
+  };
+  contentElement().innerHTML = '<div class="content sb-page"><div class="toolbar"><div><h2>' + escapeHtml(t("Shop book")) + "</h2><p>" +
+      escapeHtml(t("One page for each day, like the paper day book.")) + '</p></div><button type="button" class="btn secondary" onclick="window.print()">⎙ ' + escapeHtml(t("Print")) + "</button></div>" +
+    '<div class="sb-shops">' + d.shops.map(function (x) { return '<button type="button" class="' + (x.id === d.shopId ? "sel" : "") + '" onclick="sbSet(\'shopId\',\'' + escapeHtml(x.id) + '\')">' + escapeHtml(x.name) + "</button>"; }).join("") + "</div>" +
+    sbViewSeg("pages") +
+    '<div class="sb-bar"><div class="sb-quick"><button type="button" onclick="sbSet(\'range\',\'today\')">' + escapeHtml(t("Today")) + '</button><button type="button" onclick="sbSet(\'range\',\'7\')">' + escapeHtml(t("Last 7 days")) + '</button><button type="button" onclick="sbSet(\'range\',\'this\')">' + escapeHtml(t("This month")) + '</button><button type="button" onclick="sbSet(\'range\',\'last\')">' + escapeHtml(t("Last month")) + "</button></div>" +
+      '<label>' + escapeHtml(t("From")) + ' <input type="date" value="' + d.from + '" onchange="sbSet(\'from\',this.value)"></label><label>' + escapeHtml(t("To")) + ' <input type="date" value="' + d.to + '" max="' + todayInput() + '" onchange="sbSet(\'to\',this.value)"></label></div>' +
+    (d.pages.length ? '<div class="dbk-list">' + d.pages.map(pageHtml).join("") + "</div>" : '<div class="panel"><p class="empty">' + escapeHtml(t("No work in this shop in these days.")) + "</p></div>") +
+    '<p class="qs-hint">' + escapeHtml(t("Profit = sale − cost of the goods − commission. ? means a bill has an item with no cost yet.")) + "</p></div>";
+  updatePageTitle("shopbook");
 }
