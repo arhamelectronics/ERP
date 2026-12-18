@@ -1434,9 +1434,21 @@ function renderDashboard(data) {
   if (att.stockInBills > 0) todo.push(["⇩", att.stockInBills + " " + t("Goods In waiting for a purchase bill"), "openAttention('goodsin')"]);
   if (d.lowStockCount > 0) todo.push(["▦", d.lowStockCount + " " + t(d.lowStockCount === 1 ? "item low in stock" : "items low in stock"), "openAttention('low')"]);
 
-  contentElement().innerHTML = '<div class="content db"' + (ur ? ' dir="rtl"' : "") + ">" +
-    '<p class="db-date">' + escapeHtml(new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })) + "</p>" +
-    bigActionsHtml() +
+  // Owner desktop: one clean page. Top: today + one card per shop. Below, two columns:
+  // left what needs you and today's work, right the money. On a phone it is one column.
+  const live = shops.filter(function (x) { return x.sales || x.bills || x.inHand || x.active !== false; });
+  const shopCards = live.length ? '<section class="db-block"><h3>' + escapeHtml(t("Shops today")) + "</h3>" +
+    '<div class="db-shopcards">' + live.map(function (x) {
+      return '<button type="button" onclick="openShopSummary(\'' + escapeHtml(x.id) + '\')"><span class="sc-name">' + escapeHtml(x.name) + '</span>' +
+        '<b dir="ltr">' + qsMoney(x.sales) + "</b>" +
+        '<span class="sc-row"><span>' + formatNumber(x.bills) + " " + escapeHtml(t(x.bills === 1 ? "bill" : "bills")) + "</span>" +
+        '<span>' + escapeHtml(t("Cash")) + ' <b dir="ltr">' + qsMoney(x.inHand) + "</b></span></span></button>";
+    }).join("") + "</div></section>" : "";
+  const recent = (sm.recent || []).slice(0, 6);
+
+  contentElement().innerHTML = '<div class="content db db-wide"' + (ur ? ' dir="rtl"' : "") + ">" +
+    '<div class="db-top"><p class="db-date">' + escapeHtml(new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })) + "</p>" +
+      '<div class="db-quick">' + bigActionsHtml() + "</div></div>" +
 
     // 1. Today
     '<section class="db-today">' +
@@ -1447,44 +1459,35 @@ function renderDashboard(data) {
           (today.commissionCash ? '<small class="db-sub">' + escapeHtml(t("after")) + " " + qsMoney(today.commissionCash) + " " + escapeHtml(t("commission")) + "</small>" : "") + "</div>" +
         '<div><small>' + escapeHtml(t("Credit given")) + '</small><b dir="ltr">' + qsMoney(today.credit) + "</b></div>" +
         '<div><small>' + escapeHtml(t("Old credit received")) + '</small><b dir="ltr">' + qsMoney(today.received) + "</b></div>" +
-        (sm.cashInHand != null ? '<button type="button" onclick="' + go("cash") + '"><small>' + escapeHtml(t("Cash in hand, all shops")) + '</small><b dir="ltr">' + qsMoney(sm.cashInHand) + "</b></button>" : "") +
+        (sm.cashInHand != null ? '<button type="button" onclick="state.cashTab=\'hand\';' + go("cash") + '"><small>' + escapeHtml(t("Cash in hand, all shops")) + '</small><b dir="ltr">' + qsMoney(sm.cashInHand) + "</b></button>" : "") +
       "</div></section>" +
-    // 1b. One button per shop: today's sale; tap for the full picture of that shop
-    (shops.length > 1 ? '<section class="db-shopbtns">' + shops.map(function (x) {
-      return '<button type="button" onclick="openShopSummary(\'' + escapeHtml(x.id) + '\')"><small>' + escapeHtml(x.name) + '</small><b dir="ltr">' + qsMoney(x.sales) + "</b><span>" +
-        formatNumber(x.bills) + " " + escapeHtml(t(x.bills === 1 ? "bill today" : "bills today")) + " ›</span></button>";
-    }).join("") + "</section>" : "") +
 
-    // 2. What needs you
-    '<section class="db-block"><h3>' + escapeHtml(t("Needs your attention")) + "</h3>" +
-      (todo.length ? '<div class="db-todo">' + todo.map(function (x) {
-        return '<button type="button" class="' + (x[3] || "") + '" onclick="' + x[2] + '"><i aria-hidden="true">' + x[0] + "</i><span>" + escapeHtml(x[1]) + '</span><em aria-hidden="true">›</em></button>';
-      }).join("") + "</div>" : '<p class="db-clear">✓ ' + escapeHtml(t("All clear. Nothing is waiting for you.")) + "</p>") + "</section>" +
+    // 2. Shops (one card each; tap for the full picture)
+    shopCards +
 
-    // 2b. Latest work by the users
-    ((sm.recent || []).length ? '<section class="db-block"><h3>' + escapeHtml(t("Today's updates")) + '</h3><div class="upd-list">' +
-      sm.recent.map(updRowHtml).join("") + '</div><button type="button" class="db-more" onclick="state.updTab=\'act\';' + go("updates") + '">' + escapeHtml(t("See all updates")) + " ›</button></section>" : "") +
-
-    // 3. Shops today
-    (shops.length ? '<section class="db-block"><h3>' + escapeHtml(t("Shops today")) + "</h3>" +
-      '<div class="db-shops"><div class="db-shop db-shop-head"><span></span><span>' + escapeHtml(t("Sales")) + "</span><span>" + escapeHtml(t("Bills")) + "</span><span>" + escapeHtml(t("Cash in hand")) + "</span></div>" +
-      shops.map(function (x) {
-        return '<div class="db-shop"><b dir="ltr">' + escapeHtml(x.name) + '</b><span dir="ltr">' + qsMoney(x.sales) + "</span><span>" + formatNumber(x.bills) + '</span><span dir="ltr">' + qsMoney(x.inHand) + "</span></div>";
-      }).join("") + "</div></section>" : "") +
-
-    // 4. Money
-    '<section class="db-block"><h3>' + escapeHtml(t("Money")) + "</h3>" +
-      '<div class="db-money"><button type="button" onclick="' + go("customers") + '"><small>' + escapeHtml(t("Customers owe you")) + '</small><b dir="ltr">' + qsMoney(d.receivable) + "</b></button>" +
-      '<button type="button" onclick="' + go("suppliers") + '"><small>' + escapeHtml(t("You owe suppliers")) + '</small><b dir="ltr">' + qsMoney(d.payable) + "</b></button></div>" +
-      (owing.length ? '<div class="db-owing"><small>' + escapeHtml(t("Biggest balances")) + "</small>" + owing.map(function (c) {
-        return '<button type="button"' + (canOpen("accounts") ? cardAttr("customer", c.id) : ' onclick="openPartyLedger(\'customer\',\'' + escapeHtml(c.id) + '\')"') + '><span dir="ltr">' + escapeHtml(c.name) + '</span><b dir="ltr">' + qsMoney(c.balance) + "</b></button>";
-      }).join("") + "</div>" : "") + "</section>" +
-
-    // 5. This month
-    '<section class="db-month"><div><small>' + escapeHtml(t("Sales this month")) + '</small><b dir="ltr">' + qsMoney(d.monthlySales) + "</b></div>" +
-      '<div><small>' + escapeHtml(t("Purchases this month")) + '</small><b dir="ltr">' + qsMoney(d.monthlyPurchases) + "</b></div>" +
-      '<button type="button" onclick="' + go("monthexp") + '"><small>' + escapeHtml(t("Expenses this month")) + '</small><b dir="ltr">' + qsMoney(sm.monthExpenses || 0) + "</b></button></section>" +
-    "</div>";
+    '<div class="db-cols"><div class="db-col">' +
+      // 3. What needs you
+      '<section class="db-block"><h3>' + escapeHtml(t("Needs your attention")) + "</h3>" +
+        (todo.length ? '<div class="db-todo">' + todo.map(function (x) {
+          return '<button type="button" class="' + (x[3] || "") + '" onclick="' + x[2] + '"><i aria-hidden="true">' + x[0] + "</i><span>" + escapeHtml(x[1]) + '</span><em aria-hidden="true">›</em></button>';
+        }).join("") + "</div>" : '<p class="db-clear">✓ ' + escapeHtml(t("All clear. Nothing is waiting for you.")) + "</p>") + "</section>" +
+      // 4. Latest work by the users
+      (recent.length ? '<section class="db-block"><h3>' + escapeHtml(t("Today's updates")) + '</h3><div class="upd-list db-upd">' +
+        recent.map(updRowHtml).join("") + '</div><button type="button" class="db-more" onclick="state.updTab=\'act\';' + go("updates") + '">' + escapeHtml(t("See all updates")) + " ›</button></section>" : "") +
+    '</div><div class="db-col">' +
+      // 5. Money
+      '<section class="db-block"><h3>' + escapeHtml(t("Money")) + "</h3>" +
+        '<div class="db-money"><button type="button" onclick="' + go("customers") + '"><small>' + escapeHtml(t("Customers owe you")) + '</small><b dir="ltr">' + qsMoney(d.receivable) + "</b></button>" +
+        '<button type="button" onclick="' + go("suppliers") + '"><small>' + escapeHtml(t("You owe suppliers")) + '</small><b dir="ltr">' + qsMoney(d.payable) + "</b></button></div>" +
+        (owing.length ? '<div class="db-owing"><small>' + escapeHtml(t("Biggest balances")) + "</small>" + owing.slice(0, 6).map(function (c) {
+          return '<button type="button"' + (canOpen("accounts") ? cardAttr("customer", c.id) : ' onclick="openPartyLedger(\'customer\',\'' + escapeHtml(c.id) + '\')"') + '><span dir="ltr">' + escapeHtml(c.name) + '</span><b dir="ltr">' + qsMoney(c.balance) + "</b></button>";
+        }).join("") + "</div>" : "") + "</section>" +
+      // 6. This month
+      '<section class="db-block"><h3>' + escapeHtml(t("This month")) + '</h3><div class="db-month">' +
+        '<div><small>' + escapeHtml(t("Sales")) + '</small><b dir="ltr">' + qsMoney(d.monthlySales) + "</b></div>" +
+        '<div><small>' + escapeHtml(t("Purchases")) + '</small><b dir="ltr">' + qsMoney(d.monthlyPurchases) + "</b></div>" +
+        '<button type="button" onclick="' + go("expenses") + '"><small>' + escapeHtml(t("Expenses")) + '</small><b dir="ltr">' + qsMoney(sm.monthExpenses || 0) + "</b></button></div></section>" +
+    "</div></div></div>";
 }
 
 
@@ -7501,6 +7504,10 @@ const UR = {
   "still with them": "ابھی ان کے پاس", "Shop expenses": "دکان کے اخراجات", "Expenses of": "اخراجات", "Add expense": "خرچہ لکھیں", "Expense saved": "خرچہ محفوظ", "No expenses this month.": "اس مہینے کوئی خرچہ نہیں۔",
   "Paid from your cash in hand. The owner sees them shop by shop.": "آپ کے ہاتھ کے کیش سے۔ مالک ہر دکان کا الگ دیکھے گا۔", "Tea / lunch": "چائے / کھانا", "Fuel / travel": "پیٹرول / کرایہ", "Electricity / bills": "بجلی / بل", "Loading / labour": "لوڈنگ / مزدوری", "Repair": "مرمت", "Other": "دیگر",
   "Close shop": "دکان بند کریں", "Its goods go to": "اس کا سامان کہاں جائے", "Move its users to that shop too": "اس کے یوزر بھی وہاں منتقل کریں", "Pay incentive": "انسینٹو ادا کریں", "Still to pay": "باقی ادائیگی", "Amount paid": "ادا کی گئی رقم", "Paid from my cash in hand": "میرے ہاتھ کے کیش سے", "Incentive paid": "انسینٹو ادا", "Pay": "ادا کریں", "By shop": "دکان وار", "My sales by shop": "میری سیل دکان وار",
+  "Theme": "تھیم", "Style": "انداز", "Colour": "رنگ", "Top menu": "اوپر مینو", "Tiles": "ٹائلز", "Glass": "شیشہ", "Ledger": "کھاتہ",
+  "Side menu, big buttons": "سائیڈ مینو، بڑے بٹن", "Menu on top, more room": "مینو اوپر، زیادہ جگہ", "Icon menu, big coloured tiles": "آئیکن مینو، رنگین ٹائلز", "Soft frosted panels": "شیشے جیسے پینل", "Like an account book": "کھاتے جیسا",
+  "On a phone the menu stays simple; the style shows on a computer.": "فون پر مینو سادہ رہتا ہے؛ انداز کمپیوٹر پر نظر آئے گا۔",
+  "Classic": "کلاسک", "Calm": "پُرسکون", "Emerald": "سبز", "Ocean": "سمندری", "Graphite": "گریفائٹ", "Midnight": "رات",
   "Cash in hand": "ہاتھ میں کیش", "Received today": "آج وصول", "Handed over today": "آج جمع کرایا", "Hand over cash": "کیش جمع کرائیں", "Hand over": "جمع کرائیں",
   "Amount": "رقم", "Recent": "حالیہ", "No cash yet.": "ابھی کوئی کیش نہیں۔", "Handover saved.": "جمع کرانا محفوظ ہو گیا۔",
   "Cash from sales and payments received at this shop.": "اس دکان پر سیل اور وصولی کا کیش۔", "Example: given to owner": "مثلاً: مالک کو دیا",
@@ -7779,8 +7786,84 @@ function renderUserBox() {
     return;
   }
   box.innerHTML = '<div class="user-box"><small data-i18n>Signed in as</small><b>' + escapeHtml(state.user.name) + "</b></div>" +
-    '<button type="button" class="btn secondary signout-btn" onclick="signOut()" data-i18n>Sign out</button>';
+    '<button type="button" class="btn secondary signout-btn" onclick="signOut()" data-i18n>Sign out</button>' +
+    '';
+  applyTheme();
+  themeButton();
   applyLanguage();
+}
+
+/* ---------- Look: "Classic" (bright, big buttons: shop staff) or "Calm" (quiet, light, roomy: owner) ----------
+   Each person keeps their own choice on their device. The owner starts on Calm, everyone else on Classic. */
+function themeKey() { return "arhamTheme_" + ((state.user && state.user.userId) || ""); }
+const THEMES = [["classic", "Classic", "#0F2B5B"], ["calm", "Calm", "#E7E4DC"], ["emerald", "Emerald", "#0F4A35"], ["ocean", "Ocean", "#0B5C7A"], ["graphite", "Graphite", "#E2712B"], ["midnight", "Midnight", "#0B1015"]];
+function currentTheme() {
+  let v = "";
+  try { v = localStorage.getItem(themeKey()) || ""; } catch (e) { /* private mode */ }
+  return THEMES.some(function (x) { return x[0] === v; }) ? v : (isAdminUser() ? "calm" : "classic");
+}
+const STYLES = [["classic", "Classic", "Side menu, big buttons"], ["top", "Top menu", "Menu on top, more room"], ["tiles", "Tiles", "Icon menu, big coloured tiles"],
+  ["glass", "Glass", "Soft frosted panels"], ["ledger", "Ledger", "Like an account book"]];
+function currentStyle() {
+  let v = "";
+  try { v = localStorage.getItem("arhamStyle_" + ((state.user && state.user.userId) || "")) || ""; } catch (e) { /* private mode */ }
+  return STYLES.some(function (x) { return x[0] === v; }) ? v : "classic";
+}
+function applyStyle() {
+  // the layout styles are for a computer screen; a phone always keeps the simple menu
+  const st = state.user && window.innerWidth >= 900 ? currentStyle() : "classic";
+  STYLES.forEach(function (x) { document.body.classList.toggle("style-" + x[0], x[0] === st && st !== "classic"); });
+}
+function setStyle(st) {
+  try { localStorage.setItem("arhamStyle_" + ((state.user && state.user.userId) || ""), st); } catch (e) { /* private mode */ }
+  applyStyle(); setTimeout(themeMenuRender, 0);
+}
+window.addEventListener("resize", function () { clearTimeout(window._stT); window._stT = setTimeout(applyStyle, 150); });
+function applyTheme(force) {
+  applyStyle();
+  const th = force || (state.user ? currentTheme() : "classic");
+  THEMES.forEach(function (x) { document.body.classList.toggle("theme-" + x[0], x[0] === th && th !== "classic"); });
+  document.body.classList.toggle("skin", th !== "classic");
+  document.querySelectorAll(".theme-pick button").forEach(function (b) { b.classList.toggle("sel", b.dataset.th === th); });
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute("content", ({ calm: "#F4F3EF", emerald: "#0D3B2B", ocean: "#F1F6F9", graphite: "#1E2023", midnight: "#0B1015" })[th] || "#0F2B5B");
+}
+function setTheme(th) {
+  try { localStorage.setItem(themeKey(), th); } catch (e) { /* private mode */ }
+  applyTheme(); setTimeout(themeMenuRender, 0);
+}
+
+/* Top bar: "Theme" button. Pick a style (menu and shapes) and a colour; each person keeps their own. */
+function themeButton() {
+  const bar = document.querySelector(".topbar-actions");
+  if (!bar || $("themeBtn") || !state.user) return;
+  const b = document.createElement("button");
+  b.id = "themeBtn"; b.type = "button"; b.className = "btn secondary theme-btn"; b.title = t("Theme");
+  b.innerHTML = '<span aria-hidden="true">◐</span><span class="bell-lbl"> ' + escapeHtml(t("Theme")) + "</span>";
+  b.addEventListener("click", function (e) { e.stopPropagation(); const m = $("themeMenu"); if (m) { m.remove(); return; } themeMenuOpen(); });
+  bar.insertBefore(b, $("refreshBtn") || null);
+}
+function themeMenuOpen() {
+  const m = document.createElement("div");
+  m.id = "themeMenu"; m.className = "theme-menu";
+  document.body.appendChild(m);
+  themeMenuRender();
+  const r = $("themeBtn").getBoundingClientRect();
+  m.style.top = (r.bottom + 8) + "px";
+  m.style.right = Math.max(8, window.innerWidth - r.right) + "px";
+  setTimeout(function () { document.addEventListener("click", function off(e) { if (!m.contains(e.target)) { m.remove(); document.removeEventListener("click", off); } }); }, 0);
+}
+function themeMenuRender() {
+  const m = $("themeMenu");
+  if (!m) return;
+  const st = currentStyle(), th = currentTheme();
+  m.innerHTML = "<h4>" + escapeHtml(t("Style")) + '</h4><div class="tm-styles">' + STYLES.map(function (x) {
+      return '<button type="button" class="' + (x[0] === st ? "sel" : "") + '" onclick="setStyle(\'' + x[0] + '\')"><i class="tm-ic tm-' + x[0] + '"><b></b><b></b><b></b></i><span><b>' + escapeHtml(t(x[1])) + "</b><small>" + escapeHtml(t(x[2])) + "</small></span></button>";
+    }).join("") + "</div>" +
+    (window.innerWidth < 900 ? '<p class="tm-note">' + escapeHtml(t("On a phone the menu stays simple; the style shows on a computer.")) + "</p>" : "") +
+    "<h4>" + escapeHtml(t("Colour")) + '</h4><div class="tm-colors">' + THEMES.map(function (x) {
+      return '<button type="button" class="' + (x[0] === th ? "sel" : "") + '" onclick="setTheme(\'' + x[0] + '\')"><i style="background:' + x[2] + '"></i>' + escapeHtml(t(x[1])) + "</button>";
+    }).join("") + "</div>";
 }
 
 function clearSavedData() {
@@ -7798,6 +7881,8 @@ function signOut() {
   setSession(null);
   state.user = null;
   qs.data = null;
+  ["themeBtn", "themeMenu"].forEach(function (id) { const x = $(id); if (x) x.remove(); });
+  applyTheme();
   showLogin();
 }
 
@@ -8971,7 +9056,7 @@ if ("serviceWorker" in navigator && /^https?:/.test(location.protocol)) {
    when it opens, every 10 minutes and whenever it comes back to the screen.
    When a newer version is online, an "Update" bar appears; one tap loads it.
    ============================================================ */
-const APP_VERSION = "20261209-shop3";
+const APP_VERSION = "20261212-theme1";
 
 async function checkForUpdate() {
   if (!/^https?:/.test(location.protocol) || state.updateShown) return;
@@ -13995,3 +14080,55 @@ async function openShopSummary(id) {
   cardBox("card-wide ss-card", '<div class="pc-head"><div><h3>' + escapeHtml(d.name) + "</h3><small>" + escapeHtml(t("Cash in hand now")) + ': <b dir="ltr">' + qsMoney(d.inHand) + "</b></small></div></div>" +
     '<div class="ss-grid">' + col("Today", d.today) + col("This month", d.month) + col("Last month", d.lastMonth) + "</div>");
 }
+
+/* ---------- Midnight (dark): pages and popups drawn with light colours are made dark on the fly ----------
+   Light boxes get a dark background, and dark writing on a dark place gets light. Other looks: nothing. */
+function dfLum(c) {
+  const m = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?/.exec(c || "");
+  if (!m) return null;
+  const a = m[4] === undefined ? 1 : Number(m[4]);
+  const f = function (v) { v = v / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+  return { l: 0.2126 * f(+m[1]) + 0.7152 * f(+m[2]) + 0.0722 * f(+m[3]), a: a };
+}
+function darkFix(root) {
+  if (!document.body.classList.contains("theme-midnight") || !root) return;
+  const els = root.querySelectorAll("*");
+  if (els.length > 6000) return;
+  els.forEach(function (el) {
+    if (/^(SVG|PATH|IMG|CANVAS|IFRAME|OPTION|BR|SCRIPT|STYLE)$/i.test(el.tagName)) return;
+    const cs = getComputedStyle(el);
+    const bg = dfLum(cs.backgroundColor);
+    if (bg && bg.a > 0.5 && bg.l > 0.82) { el.style.setProperty("background-color", "#1C242E", "important"); el.dataset.df = "1"; }
+    if (cs.backgroundImage && /linear-gradient\(.*(255, 255, 255|#fff)/i.test(cs.backgroundImage)) { el.style.setProperty("background-image", "none", "important"); el.dataset.df = "1"; }
+    const c = dfLum(cs.color);
+    if (c && c.l < 0.25 && el.childNodes.length) {
+      let p = el, b = null;
+      while (p && p !== document.documentElement) { const x = dfLum(getComputedStyle(p).backgroundColor); if (x && x.a > 0.5) { b = x; break; } p = p.parentElement; }
+      if (!b || b.l < 0.3) { el.style.setProperty("color", "#E4E8EC", "important"); el.dataset.df = "1"; }
+    }
+    const bc = dfLum(cs.borderTopColor);
+    if (bc && bc.l > 0.75 && parseFloat(cs.borderTopWidth) > 0) { el.style.setProperty("border-color", "#2B3642", "important"); el.dataset.df = "1"; }
+  });
+}
+function darkUnfix() {
+  document.querySelectorAll("[data-df]").forEach(function (el) {
+    ["background-color", "background-image", "color", "border-color"].forEach(function (k) { el.style.removeProperty(k); });
+    delete el.dataset.df;
+  });
+}
+(function () {
+  let timer = null;
+  const run = function () { clearTimeout(timer); timer = setTimeout(function () {
+    if (!document.body.classList.contains("theme-midnight")) return;
+    darkFix($("content"));
+    document.querySelectorAll(".cost-modal, .card-sheet, #themeMenu, .toast").forEach(darkFix);
+  }, 60); };
+  const start = function () {
+    const c = $("content");
+    if (!c) return;
+    new MutationObserver(run).observe(c, { childList: true, subtree: true });
+    new MutationObserver(run).observe(document.body, { childList: true });
+    new MutationObserver(function () { if (document.body.classList.contains("theme-midnight")) run(); else darkUnfix(); }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
+})();
